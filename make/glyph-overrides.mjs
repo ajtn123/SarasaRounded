@@ -14,34 +14,9 @@ const fixes = [
 
 function correctSourceHan(font) {
   const name = font.name.records.find(r => r.nameID === 6 && typeof r.value === "string")?.value;
-  if (!name?.startsWith("SourceHanSans")) return;
+  if (!name?.startsWith("SourceHanSans") || !name.endsWith("-Regular")) return;
   assert.equal(font.head.unitsPerEm, 1000);
   const { Corner, Follow } = Ot.Glyph.PointType;
-  // 码: join the short tail of the right curve and level the foot of 石.
-  const ma = font.cmap.unicode.get("码".codePointAt(0));
-  if (ma) {
-    for (const c of ma.geometry.contours) {
-      const bend = c.findIndex(p => p.kind === Corner && p.x > 920 && p.y >= 365 && p.y < 375);
-      if (
-        bend >= 0 &&
-        c[bend + 1]?.kind === Ot.Glyph.PointType.Lead &&
-        c[bend + 3]?.x > 925 &&
-        c[bend + 3]?.y > 380
-      )
-        c.splice(bend, 3);
-      const foot = c.findIndex(p => p.kind === Corner && p.x < 140 && p.y < 0);
-      if (
-        foot >= 0 &&
-        c[foot + 1]?.y === c[foot].y &&
-        c[foot + 2]?.x === c[foot + 1].x &&
-        c[foot + 2].y > 0
-      ) {
-        c[foot].y = c[foot + 2].y;
-        c.splice(foot + 1, 2);
-      }
-    }
-  }
-  if (!name.endsWith("-Regular")) return;
   for (const [ch, x, y, endX, endY] of fixes) {
     const glyph = font.cmap.unicode.get(ch.codePointAt(0));
     if (!glyph) continue;
