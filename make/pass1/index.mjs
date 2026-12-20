@@ -16,6 +16,7 @@ import { setFontMetadata } from "./metadata.mjs";
 const __dirname = url.fileURLToPath(new URL(".", import.meta.url));
 const globalConfig = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../config.json")));
 const ENCODINGS = globalConfig.os2encodings;
+const { iosevka, shs, shanggu } = globalConfig.fontSources;
 
 export default pass;
 async function pass(argv) {
@@ -60,6 +61,7 @@ async function pass(argv) {
 
   dropCharacters(main, c => isIdeograph(c) || isKorean(c)); // Further filter out FE glyphs
   restoreParams();
+  const eastAsian = argv.subfamily === shanggu.region ? shanggu : shs;
   setFontMetadata(
     main,
     !!argv.mono,
@@ -67,10 +69,7 @@ async function pass(argv) {
     ENCODINGS[argv.subfamily],
     {
       en_US: {
-        copyright:
-          argv.subfamily === globalConfig.fontSources.shanggu.region
-            ? `${globalConfig.fontSources.copyright} ${globalConfig.fontSources.shanggu.copyright}`
-            : globalConfig.fontSources.copyright,
+        copyright: `${iosevka.copyright} ${eastAsian.copyright}`,
         version: `Version ${argv.version}`,
         family: `${globalConfig.families[argv.family].naming.en_US} ${argv.subfamily}`,
         style: globalConfig.styles[argv.style].name,
