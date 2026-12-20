@@ -240,17 +240,14 @@ function registerStyle(family, region, weight, east, sharedPunct) {
       weight: upright(config, weight),
     };
   }
-  async function prepare(t, variant, options = {}) {
-    const { publish } = await import("./tools/release.mjs");
-    return publish({ ...(await inputs(t)), variant, ...options });
-  }
-  const targets = { fast, punct, prepare, inputs };
+  const targets = { fast, punct, inputs };
   for (const [key, variant] of [
     ["release", "C"],
     ["unhinted", "A"],
   ]) {
     targets[key] = phony(`otf-${variant.toLowerCase()}-${suffix}`, async t => {
-      await prepare(t, variant);
+      const { publish } = await import("./tools/release.mjs");
+      publish({ ...(await inputs(t)), variant });
     });
   }
   targets.both = phony(`otf-both-${suffix}`, async t => {
@@ -366,46 +363,21 @@ for (const [mode, key] of modes) {
       }
   });
 }
-/** Keep large CFF workers sequential and share prerequisites through Verda. */
+/** Resolve outlines through Verda. The release queue handles the remaining stages. */
 const plan = releasePlan(config);
-const releaseGoals = new Map();
+function registerRelease(target, jobs) {
+  phony(target, async t => {
+    const { publishPlan } = await import("./tools/face-queue.mjs");
+    await publishPlan(jobs, id => members.get(id).inputs(t));
+  });
+}
+registerRelease("release", plan);
 for (const variant of config.release.variants) {
-  releaseGoals.set(
-    variant,
-    phony(`release-${variant.toLowerCase()}`, async t => {
-      const { canonical, publishCollection } = await import("./tools/release.mjs");
-      const jobs = plan.filter(j => j.variant === variant);
-      const formats = new Set(jobs.map(j => j.format));
-      const standalone = formats.has("otf");
-      const compress = standalone || formats.has("family");
-      const pooled = formats.has("style") || formats.has("all");
-      const otfs = new Map(),
-        sources = new Map();
-      for (const id of new Set(jobs.flatMap(j => j.members))) {
-        const targets = members.get(id);
-        if (compress || variant === "C")
-          otfs.set(id, await targets.prepare(t, variant, { standalone, compress }));
-        if (!pooled) continue;
-        if (variant === "C") sources.set(id, canonical(`build/release/hint/${id}.otf`));
-        else {
-          const [input] = await t.need(targets.fast);
-          sources.set(id, input.full);
-        }
-      }
-      for (const job of jobs) {
-        if (job.format === "otf") continue;
-        const inputs = job.format === "family" ? otfs : sources;
-        publishCollection(
-          job,
-          job.members.map(id => inputs.get(id)),
-        );
-      }
-    }),
+  registerRelease(
+    `release-${variant.toLowerCase()}`,
+    plan.filter(j => j.variant === variant),
   );
 }
-phony("release", async t => {
-  for (const v of config.release.variants) await t.need(releaseGoals.get(v));
-});
 const benchmarks = {
   "bench-mono": [stem("Mono", "SC", "Regular")],
   "bench-pair": ["Mono", "Gothic"].map(f => stem(f, "SC", "Regular")),

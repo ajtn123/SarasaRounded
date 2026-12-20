@@ -31,11 +31,28 @@ pnpm test
 - `fontSources` 固定来源、版本、文件和校验信息。用 `pnpm sources:check` 检查上游，`pnpm sources:update` 更新。CL 仅用无后缀尚古，其他区域共用思源黑体 Super OTC。
 - `rounding.weights` 按正体字重配置东亚外角、内角、参考笔画宽度及两种西文半径。Regular 使用外角 52、内角 21、Iosevka 36、Inter 42，单位为千分之一 em。斜体通过 `styles.*.uprightStyleMap` 继承。预览取样由 `rounding.proofRadii` 管理。
 - `buildOptions` 控制东亚倾斜角度和竖排原点。`latinGroups` 管理 Iosevka 变体及 Inter 区域替代特性。单个字形例外集中在 `make/glyph-overrides.mjs`。
-- `release.variants` 选择 A、C，`release.formats` 可选 otf、style、family、all。`release.workerHeapMiB` 是单个发布进程的 Node 堆上限。默认每池最多 33,899 项，避免越过本机 OTS 测试中的兼容性边界。
+- `release.variants` 选择 A、C，`release.formats` 可选 otf、style、family、all。独立 OTF 与 OTC 的 CFF 子程序池共用 `release.poolLimit`，默认每池最多 33,899 项，避免越过本机 OTS 测试中的兼容性边界。
 - `verdafile.mjs` 注册依赖。第一遍合并西文和标点，第二遍依次追加韩文、汉字并检查字形容量。Hint 分类依赖这个顺序。
 - `tools/release-plan.mjs` 生成有序清单。`tools/release.mjs` 管理缓存和输出。`tools/collection/` 负责 CFF 解析、子程序分配和展开校验。旧的 `tools/otc-*.mjs` 用于实验，正式流程不读取试验目录。
 - family 集合复用压缩后的独立 OTF。style 集合保留每个成员的 GID，优先采用一个全局池和两个局部池。候选数不适合三池时改用局部池。all 集合按需要增加局部池。共享布局使用重叠的 CFF 范围，生成后逐字形核对原始程序、私有字典及非 CFF 表。
 - 集合缓存位于 `build/release/collections`，C 版未子程序化的规范编码位于 `build/release/canonical`。每次仅在验证通过后替换缓存。发布前核对版本、来源许可、目标应用和实际产物，避免将历史文件一并分发。
+
+## 发布并发
+
+`pnpm release:fonts`、`pnpm build release-a` 和 `pnpm build release-c` 先准备轮廓，再按字体分配进程。每个进程依次处理同一款字体选中的版本。所有字体完成后，主进程按发布清单顺序逐个启动 OTC 打包和校验。单款 OTF 命令使用同一个快速 CFF 压缩器。
+
+- `release.workers` 默认最多 8 个字体进程。可以用 `RELEASE_WORKERS` 调低。队列启动时按可用内存和字体数量调整实际并发数，日志中的 `Release concurrency` 会列出实际参数。
+- `hint.jobs` 默认共 8 个 Hint 任务，按字体进程均分并向下取整，每进程至少 1 个。显式设置 `HINT_JOBS` 时，它表示每个进程的 Hint 任务数。
+- `release.memorySlots` 默认允许 4 个进程同时解码或校验轮廓。等待 AFDKO 完成时会释放名额。可用内存先预留 2 GiB，每个名额按 `release.parallelHeapMiB` 加 1 GiB 估算，至少保留 1 个名额。只有 1 个名额时串行处理，其他情况下字体进程数最多为名额的两倍。
+- 当进程数超过内存名额时，处理轮廓的 Node 子进程按 `release.parallelHeapMiB` 限制老生代，默认 5120 MiB。其余情况及独立的 OTC 打包进程使用 `release.workerHeapMiB`，默认 12288 MiB。堆上限不包含原生缓冲区及 Python 占用。
+
+例如，在 PowerShell 中可用以下命令按最多 3 个进程、每进程 5 个 Hint 任务发布。环境变量仅影响当前会话，调整并发无需修改字体配置。
+
+```powershell
+$env:RELEASE_WORKERS = "3"
+$env:HINT_JOBS = "5"
+pnpm release:fonts
+```
 
 ## 单款与局部构建
 
@@ -79,7 +96,7 @@ uv pip install --python build/hint/py/Scripts/python.exe afdko==5.0.1 fonttools=
 
 用 `pnpm build bench-quad` 测试 Mono 和 Gothic 的 SC、TC 四款 Regular。默认按 2 个进程、每进程 4 个 Hint 任务运行。设置 `BENCH_WORKERS=4` 可改为 4 个进程、每进程 2 个 Hint 任务。显式设置的 `HINT_JOBS` 优先。
 
-实验压缩器将重复的绘图指令提取为全局子程序。C 版先统一 CFF 编码。两个版本都逐字形验证，结果和缓存写入 `build/benchmark/`，不生成 OTC，也不写入 `out/`。日志里的 `Benchmark completed` 只统计准备好轮廓之后的耗时。复测时注意区分缓存命中和冷构建。
+基准和正式发布共用队列与快速压缩器，将重复的绘图指令提取为全局子程序。C 版先统一 CFF 编码。两个版本都逐字形验证。基准任务使用指定的并发数，结果和缓存写入 `build/benchmark/`，不生成 OTC，也不写入 `out/`。日志里的 `Benchmark completed` 只统计准备好轮廓之后的耗时。复测时注意区分缓存命中和冷构建。
 
 工作流选择 `compare-4` 时，每台机器先跑 4 进程，再复用相同的轮廓跑 2 进程。两轮隔离发布缓存，并校验 8 个 OTF 的 SHA-256。比较时使用各轮的 `Benchmark completed` 耗时。
 

@@ -7,6 +7,9 @@
     "variants": ["A", "C"],
     "formats": ["otf", "style", "family", "all"],
     "poolLimit": 33899,
+    "workers": 8,
+    "memorySlots": 4,
+    "parallelHeapMiB": 5120,
     "workerHeapMiB": 12288
   },
   "familyOrder": ["Gothic", "Ui", "Mono"],

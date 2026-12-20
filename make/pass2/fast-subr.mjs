@@ -37,7 +37,7 @@ export function scan(s, visit) {
 }
 
 /** Rank exact, stack-neutral drawing sequences by bytes saved per INDEX entry. */
-function dictionary(items) {
+function dictionary(items, limit) {
   const counts = new Map();
   for (const s of items)
     scan(s, (a, b) => {
@@ -51,7 +51,7 @@ function dictionary(items) {
     if (gain > 0) list.push({ key, n, gain });
   }
   list.sort((a, b) => b.gain - a.gain);
-  list.length = Math.min(33899, list.length);
+  list.length = Math.min(limit, list.length);
   const bias = list.length < 1240 ? 107 : 1131;
   const slots = list.map((_, i) => i).sort((a, b) => Math.abs(a - bias) - Math.abs(b - bias));
   const subs = [],
@@ -77,9 +77,10 @@ function dictionary(items) {
 }
 
 /** Change only Global Subrs and CharStrings. Relocate all affected absolute DICT offsets. */
-export function compact(b) {
+export function compact(b, limit = 33899) {
+  assert(Number.isInteger(limit) && limit > 0 && limit <= 33899);
   const g = parse(b);
-  const { subs, calls } = dictionary(g.strings.items);
+  const { subs, calls } = dictionary(g.strings.items, limit);
   if (!subs.length) return b;
   const globals = encode(subs);
   const chars = encode(
@@ -120,9 +121,9 @@ export function compact(b) {
   return result;
 }
 if (import.meta.main) {
-  const [, , input, output] = process.argv;
+  const [, , input, output, limit = "33899"] = process.argv;
   const sfnt = FontIo.readSfntOtf(fs.readFileSync(input));
-  sfnt.tables.set(tag, compact(sfnt.tables.get(tag)));
+  sfnt.tables.set(tag, compact(sfnt.tables.get(tag), Number(limit)));
   fs.writeFileSync(output, FontIo.writeSfntOtf(sfnt));
   console.log({
     output,

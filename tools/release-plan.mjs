@@ -36,7 +36,9 @@ export function releasePlan(config) {
   assert(
     Number.isInteger(release.poolLimit) && release.poolLimit >= 1240 && release.poolLimit <= 33899,
   );
-  assert(Number.isInteger(release.workerHeapMiB) && release.workerHeapMiB > 0);
+  for (const key of ["workers", "memorySlots", "parallelHeapMiB", "workerHeapMiB"])
+    assert(Number.isSafeInteger(release[key]) && release[key] > 0, `Invalid release.${key}`);
+  assert(release.workers <= 8 && release.memorySlots <= 4, "Unsupported release concurrency");
   for (const family of familyOrder)
     assert(
       config.families[family]?.latinGroup === (family === "Mono" ? "Iosevka" : "Inter"),

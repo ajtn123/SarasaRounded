@@ -71,7 +71,7 @@ function worker(action, params, env = process.env) {
     process.execPath,
     [
       "--expose-gc",
-      env.BENCH_SLOTS ? "--max-old-space-size=5120" : heap,
+      env.FONT_SLOT_DIR ? `--max-old-space-size=${config.release.parallelHeapMiB}` : heap,
       "tools/release-worker.mjs",
       action,
       JSON.stringify(params),
@@ -81,9 +81,9 @@ function worker(action, params, env = process.env) {
 }
 
 /**
- * Run the stages required by a release. Pool-only C builds stop after hinting.
+ * Return the canonical input for style/all and, when requested, a verified OTF for family/standalone.
  * @param {{input:string, family:string, weight:string, variant:"A"|"C", kanji:string, hangul:string, standalone?:boolean, compress?:boolean, benchmark?:boolean}} options
- * @returns {string} Path to the last verified cache entry.
+ * @returns {{pooled:string,otf?:string}}
  */
 export function publish({
   input,
@@ -129,17 +129,25 @@ export function publish({
     );
     input = hinted;
   }
-  if (!compress) return input;
-  const script = benchmark ? "make/pass2/fast-subr.mjs" : "make/pass2/subroutinize.mjs";
+  const script = "make/pass2/fast-subr.mjs";
   // The fast encoder requires fixed-width offsets. Compare its final result
   // directly to the original hinted face as an independent end-to-end check.
-  const source = benchmark && variant === "C" ? canonical(input, root) : input;
+  const source = variant === "C" ? canonical(input, root) : input;
+  if (!compress) return { pooled: source };
+  const limit = config.release.poolLimit;
   const compressed = path.join(root, variant, name);
   const outputHash = cached(
     compressed,
-    [...common, hash, hashFile(source), hashFile(script), hashFile("tools/verify-subr.mjs")],
+    [
+      ...common,
+      hash,
+      source === input ? hash : hashFile(source),
+      limit,
+      hashFile(script),
+      hashFile("tools/verify-subr.mjs"),
+    ],
     target => {
-      execFileSync(process.execPath, [heap, script, source, target], {
+      execFileSync(process.execPath, [heap, script, source, target, String(limit)], {
         stdio: "inherit",
       });
       worker("verify", { input, target });
@@ -147,7 +155,7 @@ export function publish({
   );
   const out = path.join(variant === "C" ? "out/OTF" : "out/OTF-A", name);
   if (standalone && !benchmark) install(compressed, out, outputHash);
-  return compressed;
+  return { pooled: source, otf: compressed };
 }
 function install(compressed, out, outputHash) {
   if (!matches(out, outputHash)) {

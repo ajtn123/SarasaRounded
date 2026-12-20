@@ -8,13 +8,13 @@ import { parse, tag } from "./collection/cff.mjs";
 import { hint, prepare, verify } from "./font-hint.mjs";
 import { checkSubr } from "./verify-subr.mjs";
 
-/** Allow eight AFDKO processes, but at most four concurrent decoded font pairs. */
+/** Only reserve a slot while Node holds decoded outlines, never while AFDKO runs. */
 async function withMemorySlot(fn) {
-  const dir = process.env.BENCH_SLOTS;
+  const dir = process.env.FONT_SLOT_DIR;
   if (!dir) return fn();
   const start = performance.now();
   while (performance.now() - start < 600_000) {
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < Number(process.env.FONT_SLOT_COUNT); i++) {
       const slot = path.join(dir, String(i));
       try {
         fs.mkdirSync(slot);
@@ -30,7 +30,7 @@ async function withMemorySlot(fn) {
     }
     await delay(100);
   }
-  throw new Error("Timed out waiting for a benchmark memory slot");
+  throw new Error("Timed out waiting for a font memory slot");
 }
 
 /** Group, hint and check one face inside the cache's temporary directory. */

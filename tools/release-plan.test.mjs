@@ -31,3 +31,9 @@ test("reject duplicate axes and incompatible pool sizes", () => {
   assert.throws(() => releasePlan({ ...config, styleOrder: ["Regular", "Regular"] }));
   assert.throws(() => releasePlan({ ...config, release: { ...config.release, poolLimit: 33900 } }));
 });
+
+test("reject invalid face or memory limits before preparing outlines", () => {
+  for (const patch of [{ workers: 9 }, { memorySlots: 0 }, { parallelHeapMiB: -1 }]) {
+    assert.throws(() => releasePlan({ ...config, release: { ...config.release, ...patch } }));
+  }
+});
