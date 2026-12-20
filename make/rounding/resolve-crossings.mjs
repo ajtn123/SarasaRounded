@@ -12,24 +12,28 @@ export function quantizeContour(contour) {
 
 const count = contours => crossings(contours, 256);
 
-// Only pay for the per-contour search if the complete outline gained crossings.
-// Check self and inter-contour crossings separately when the source has overlaps.
-export function resolveCrossings(source, rounded, retry) {
-  const total = count(rounded);
-  if (!total) return rounded;
+// Both operations preserve contour order. A lost overlap must not pay for
+// a new self-intersection, even if the total crossing count goes down.
+export function crossingLimit(source) {
   const limit = count(source);
   const self = limit ? source.map(c => count([c])) : [];
   const between = limit - self.reduce((sum, n) => sum + n, 0);
-  function safe(contours, n) {
+  return (contours, n = count(contours)) => {
     if (n > limit) return false;
-    if (!n) return true;
+    if (!n || contours.length === 1) return true;
     for (const [i, c] of contours.entries()) {
       const own = count([c]);
       if (own > self[i]) return false;
       n -= own;
     }
     return n <= between;
-  }
+  };
+}
+
+export function resolveCrossings(source, rounded, retry) {
+  const total = count(rounded);
+  if (!total) return rounded;
+  const safe = crossingLimit(source);
   if (safe(rounded, total)) return rounded;
 
   // Start with the safe source. A failed probe restores the last accepted
@@ -40,7 +44,7 @@ export function resolveCrossings(source, rounded, retry) {
     const accept = candidate => {
       const previous = result[i];
       result[i] = candidate;
-      if (safe(result, count(result))) return true;
+      if (safe(result)) return true;
       result[i] = previous;
       return false;
     };

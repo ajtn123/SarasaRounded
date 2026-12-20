@@ -1,4 +1,5 @@
 import { crossings } from "../rounding/crossings.mjs";
+import { crossingLimit } from "../rounding/resolve-crossings.mjs";
 
 // Type 2 fractional operands cost five bytes. Round absolute coordinates once,
 // leaving the original design-space outlines intact in intermediate fonts.
@@ -10,7 +11,7 @@ export function compactCoordinates(font) {
     const rounded = contours.map(roundPoints);
     // A tiny loop can fall entirely inside one of the first 64 chords.
     const count = crossings(rounded, 256);
-    if (count && count > crossings(contours, 256)) {
+    if (count && !crossingLimit(contours)(rounded, count)) {
       retained++;
       continue;
     }
