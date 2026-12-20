@@ -91,7 +91,7 @@ for (const script of font.gsub.scripts.values()) {
     if (lang) lang.features.push(feature);
 }
 for (const variant of ["Cell", "HWID"]) {
-  const family = `Sarasa ${variant} SC`,
+  const family = `Sarasa ${variant} SC V2`,
     ps = `${family.replaceAll(" ", "")}-Regular`;
   for (const r of font.name.records) {
     if ([1, 4, 16].includes(r.nameID)) r.value = family;

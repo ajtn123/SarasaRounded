@@ -53,6 +53,8 @@ async function inspect(style) {
   names.add(name(6));
   assert.equal(font.os2.usWeightClass, weights[weight]);
   assert.equal(font.head.unitsPerEm, 1000);
+  assert.equal(font.os2.panose.bProportion, 0);
+  assert(font.post.isFixedPitch);
   assert(font.gsub.features.some(f => f.tag === "calt"));
   const variants = font.gsub.features.filter(f => isVariant(f.tag));
   assert.deepEqual(new Set(variants.map(f => f.tag)), new Set(config.latinGroups.Iosevka.variants));

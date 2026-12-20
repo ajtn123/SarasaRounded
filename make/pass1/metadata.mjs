@@ -29,7 +29,9 @@ export function setFontMetadata(font, fMono, selectorList, encodings, namings) {
     bFamilyType: 2,
     bSerifStyle: 0,
     bWeight: (1 + font.os2.usWeightClass / 100) | 0,
-    bProportion: fMono ? 9 : 0,
+    // GDI forces CFF glyphs to the Latin cell width with PANOSE Monospaced (9).
+    // Keep post.isFixedPitch for DirectWrite and let GDI read each advance.
+    bProportion: 0,
     bContrast: 0,
     bStrokeVariation: 0,
     bArmStyle: 0,
