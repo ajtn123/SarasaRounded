@@ -31,8 +31,7 @@ export default (async function makeFont(argv) {
 
   restoreParams();
   const count = main.glyphs.decideOrder().length;
-  if (count > 65535)
-    throw new Error(`${argv.o} exceeds 65535 glyphs (${count}). Reduce Iosevka variants.`);
+  if (count > 65535) throw new Error(`${argv.o} exceeds 65535 glyphs (${count}).`);
   dropGlyphNames(main);
   simplifySingleSub(main.gsub, "vert");
   simplifySingleSub(main.gsub, "vrt2");
@@ -87,7 +86,7 @@ function prepareCidFont(font) {
   cff.postScriptFontName = name(6);
   cff.topDict.familyName = name(1);
   cff.topDict.fullName = name(4);
-  cff.topDict.isFixedPitch = true;
+  cff.topDict.isFixedPitch = Boolean(font.post.isFixedPitch);
   cff.topDict.italicAngle = font.post.italicAngle;
   cff.topDict.cidCount = font.glyphs.decideOrder().length;
   cff.cid = new Ot.Cff.CID();

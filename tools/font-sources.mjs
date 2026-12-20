@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 
 import { download, fetchSource, replaceFile } from "../make/sources.mjs";
@@ -41,17 +42,24 @@ for (const key of keys) {
     );
     assert.equal(assets.length, 1, `Expected one Super OTC archive for ${tag}`);
     pin.url = assets[0].browser_download_url;
-  } else if (key === "iosevka") {
+  } else if (key === "iosevka" || key === "inter") {
     pin.url = pin.url.replace(`-${pin.tag.slice(1)}.zip`, `-${tag.slice(1)}.zip`);
   }
   pin.tag = tag;
   if (pin.archiveSha256) {
     const asset = release.assets.find(a => a.browser_download_url === pin.url);
-    assert(
-      asset && /^sha256:[a-f0-9]{64}$/.test(asset.digest),
-      `Release missing verified archive ${pin.url}`,
-    );
-    pin.archiveSha256 = asset.digest.slice(7);
+    assert(asset, `Release missing archive ${pin.url}`);
+    if (key === "inter" && asset.digest == null) {
+      // Older Inter releases predate GitHub's asset digests. Pin the exact bytes we fetched.
+      const data = await download(pin.url);
+      assert.equal(data.length, asset.size);
+      pin.archiveSha256 = createHash("sha256").update(data).digest("hex");
+      await replaceFile(`source/inter/${tag}/Inter-${tag.slice(1)}.zip`, data);
+      console.log("Inter archive SHA-256 calculated locally", pin.archiveSha256);
+    } else {
+      assert(/^sha256:[a-f0-9]{64}$/.test(asset.digest), `Missing SHA-256 for ${pin.url}`);
+      pin.archiveSha256 = asset.digest.slice(7);
+    }
   }
   await fetchSource(config, key, true);
   changed = true;

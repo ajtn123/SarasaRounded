@@ -16,7 +16,7 @@ import { setFontMetadata } from "./metadata.mjs";
 const __dirname = url.fileURLToPath(new URL(".", import.meta.url));
 const globalConfig = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../config.json")));
 const ENCODINGS = globalConfig.os2encodings;
-const { iosevka, shs, shanggu } = globalConfig.fontSources;
+const { iosevka, inter, shs, shanggu } = globalConfig.fontSources;
 
 export default pass;
 async function pass(argv) {
@@ -69,7 +69,7 @@ async function pass(argv) {
     ENCODINGS[argv.subfamily],
     {
       en_US: {
-        copyright: `${iosevka.copyright} ${eastAsian.copyright}`,
+        copyright: `${(argv.mono ? iosevka : inter).copyright} ${eastAsian.copyright}`,
         version: `Version ${argv.version}`,
         family: `${globalConfig.families[argv.family].naming.en_US} ${argv.subfamily}`,
         style: globalConfig.styles[argv.style].name,

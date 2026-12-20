@@ -64,7 +64,16 @@ function nameFont(font, _fMono, selectorList, _encodings, namings) {
     if (ng.trademark) recs.push(nameEntry(WIN, UNICODE, langID, TRADEMARK, ng.trademark));
     if (ng.designer) recs.push(nameEntry(WIN, UNICODE, langID, DESIGNER, ng.designer));
   }
-  const ids = new Set(font.gsub.features.map(f => f.params?.value.uiNameID));
+  const ids = new Set(
+    font.gsub.features.flatMap(f => {
+      const p = f.params?.value;
+      return p
+        ? [p.uiNameID, p.featUiLabelNameId, p.featUiTooltipTextNameId, p.sampleTextNameId].filter(
+            id => id >= 256,
+          )
+        : [];
+    }),
+  );
   font.name.records = recs.concat(font.name.records.filter(r => ids.has(r.nameID)));
 }
 

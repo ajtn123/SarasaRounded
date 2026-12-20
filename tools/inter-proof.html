@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>更纱圆体 · Gothic 与 UI</title>
+  <style>
+    /* fonts */
+    * { box-sizing:border-box }
+    :root { --size:36px; --accent:#066851; --rule:#d9e4df }
+    body { margin:0 auto; padding:36px 4vw 72px; max-width:1600px; color:#172e35; background:#f2f5f4; font:16px/1.6 system-ui,sans-serif }
+    h1,h2,p { margin:0 }
+    h1 { font-size:clamp(26px,4vw,42px); letter-spacing:-.03em }
+    h2 { font-size:22px }
+    header,.row,.controls { display:flex; align-items:center; flex-wrap:wrap; gap:14px; justify-content:space-between }
+    header { margin-bottom:22px }
+    small,p { color:#4d666a; font-size:15px }
+    b,output { color:var(--accent) }
+    textarea,select,button,section { border:1px solid var(--rule); border-radius:12px; background:white; color:inherit }
+    textarea { width:100%; resize:vertical; padding:14px 18px; font:17px/1.5 system-ui,sans-serif; display:block }
+    button,select { cursor:pointer; font:inherit; padding:7px 12px }
+    button:hover { border-color:var(--accent) }
+    input { accent-color:var(--accent); vertical-align:middle; max-width:33vw }
+    .controls { margin:16px 0 }
+    .pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
+    section { padding:20px 24px; min-width:0 }
+    .row { padding-bottom:14px; border-bottom:1px solid var(--rule) }
+    .gothic { font-family:ProofGothic }
+    .ui { font-family:ProofUI }
+    .sample,.latin,.demo { font-size:var(--size); font-synthesis:none; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.55; font-feature-settings:var(--ot,normal) }
+    .sample { padding:16px 0 }
+    .demo { color:var(--accent); border-top:1px solid var(--rule); padding-top:12px }
+    .demo:empty { display:none }
+    .radii { margin-top:20px }
+    .radius { display:grid; grid-template-columns:70px minmax(0,1fr); align-items:baseline; padding:10px 0; border-bottom:1px solid var(--rule) }
+    .radius:last-child { border:none }
+    #latin { margin:14px 0; color:#324c55 }
+    @media(max-width:850px){.pair{grid-template-columns:1fr}section{padding:16px}}
+  </style>
+</head>
+<body>
+  <header>
+    <div><b>SARASA ROUNDED　 /　SC REGULAR</b><h1>更纱圆体　Gothic 与 UI</h1></div>
+    <p id="state">正在加载字体…</p>
+  </header>
+  <textarea id="text" aria-label="混排样文" rows="4" spellcheck="false">打开“设置”，选择‘字体’。
+余额  1111.11
+余额  8888.88
+Inter  WiFi  09:41　東京 あ 한글</textarea>
+  <div class="controls">
+    <label>字号 <input type="range" min="12" max="88" value="36" id="size"> <output id="value">36 px</output></label>
+    <label>OpenType　<select id="feature"><option value="">默认造型</option></select></label>
+    <button type="button" id="reset">恢复样文</button>
+  </div>
+  <p>变体按字符生效。中文引号沿用地区字形，UI 的等宽数字不会随 ss05、ss06 变成带圈或方框数字。</p>
+  <div class="pair">
+    <section>
+      <div class="row"><h2>Gothic</h2><small>比例数字 · 全宽引号</small></div>
+      <div class="gothic sample"></div><div class="gothic demo"></div>
+    </section>
+    <section>
+      <div class="row"><h2>UI</h2><small>等宽数字 · 比例引号</small></div>
+      <div class="ui sample"></div><div class="ui demo"></div>
+    </section>
+  </div>
+  <section class="radii">
+    <div class="row"><h2>Inter 圆角半径</h2><small>相同汉字作参照 · 1000 UPM</small></div>
+    <textarea id="latin" aria-label="半径样文" rows="1" spellcheck="false">设计系统　Hagft 1247　Update 09:41</textarea>
+    <!-- radii -->
+  </section>
+  <script>
+    const byId = id => document.getElementById(id);
+    const features = {
+      cv01:["数字 1","111   123"],cv02:["开口 4","444   414"],cv03:["开口 6","666   609"],cv04:["开口 9","999   906"],
+      cv05:["带尾小写 l","lIl   hello"],cv06:["简化小写 u","user   unit"],cv07:["小写 ß","Straße"],cv08:["大写 I 衬线","Inter   Il1"],
+      cv09:["平顶 3","333   123"],cv10:["大写 G 短竖","G   Gothic"],cv11:["单层 a","a   banana"],cv12:["紧凑 f","f   font"],
+      cv13:["紧凑 t","t   text"],cv14:["大写 ẞ","ẞ   STRAẞE"],
+      ss01:["开口数字","3469"],ss02:["易混字符","0O   I1l   ß"],ss03:["圆形引号与逗号",", ;   Ģ Ķ ķ"],ss04:["易混字符，保留原零","0O   I1l   ß"],
+      ss05:["带圈字符","ABCD   0123"],ss06:["方框字符","ABCD   0123"],ss07:["方形标点","i j ! ? : ;"],ss08:["方形引号","ʼ ˮ ‛ ‟"]
+    };
+    const feature = byId("feature");
+    for(const [tag,[label]] of Object.entries(features)) feature.add(new Option(tag+"　"+label,tag));
+    function refresh(){
+      const tag=feature.value,px=byId("size").value;
+      byId("value").textContent=px+" px";
+      document.documentElement.style.setProperty("--size",px+"px");
+      document.documentElement.style.setProperty("--ot",tag?'"'+tag+'" 1':"normal");
+      for(const n of document.querySelectorAll(".sample")) n.textContent=byId("text").value;
+      for(const n of document.querySelectorAll(".latin")) n.textContent=byId("latin").value;
+      for(const n of document.querySelectorAll(".demo")) n.textContent=tag?features[tag][1]:"";
+    }
+    document.addEventListener("input",refresh);
+    byId("reset").onclick=()=>{
+      for(const id of ["text","latin","size"])byId(id).value=byId(id).defaultValue;
+      feature.value="";refresh();
+    };
+    refresh();
+    Promise.all(Array.from(document.fonts,f=>f.load())).then(()=>{
+      byId("state").textContent="Inter {{version}}　/　R{{radius}}　/　22 种变体";
+    }).catch(()=>{byId("state").textContent="部分字体未能加载，请勿依赖回退字体比较";});
+  </script>
+</body>
+</html>

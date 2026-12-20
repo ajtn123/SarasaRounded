@@ -6,12 +6,12 @@
       "isGothic": true,
       "latinGroup": "Inter",
       "naming": {
-        "en_US": "Sarasa Gothic",
-        "zh_CN": "更纱黑体",
-        "zh_TW": "更紗黑體",
-        "zh_HK": "更紗黑體",
-        "ja_JP": "更紗ゴシック",
-        "ko_KR": "사라사 고딕"
+        "en_US": "Sarasa Rounded Gothic",
+        "zh_CN": "更纱圆体",
+        "zh_TW": "更紗圓體",
+        "zh_HK": "更紗圓體",
+        "ja_JP": "更紗丸ゴシック",
+        "ko_KR": "Sarasa Rounded Gothic"
       }
     },
     "Ui": {
@@ -19,12 +19,12 @@
       "isTNUM": true,
       "latinGroup": "Inter",
       "naming": {
-        "en_US": "Sarasa UI",
-        "zh_CN": "更纱黑体 UI",
-        "zh_TW": "更紗黑體 UI",
-        "zh_HK": "更紗黑體 UI",
-        "ja_JP": "更紗ゴシック UI",
-        "ko_KR": "사라사 고딕 UI"
+        "en_US": "Sarasa Rounded UI",
+        "zh_CN": "更纱圆体 UI",
+        "zh_TW": "更紗圓體 UI",
+        "zh_HK": "更紗圓體 UI",
+        "ja_JP": "更紗丸ゴシック UI",
+        "ko_KR": "Sarasa Rounded UI"
       }
     },
     "Mono": {
@@ -118,38 +118,14 @@
   ],
   "latinGroups": {
     "Inter": {
-      "isCff": false,
-      "bakeFeatures": [
-        {
-          "tag": "ss03"
-        },
-        {
-          "tag": "cv10"
-        }
-      ],
-      "dropFeatures": [
-        "cv01",
-        "cv02",
-        "cv03",
-        "cv04",
-        "cv05",
-        "cv06",
-        "cv07",
-        "cv08",
-        "cv09",
-        "cv10",
-        "cv11",
-        "cv12",
-        "cv13",
-        "ss01",
-        "ss02",
-        "ss03",
-        "ss04",
-        "ss05",
-        "ss06",
-        "ss07",
-        "ss08"
-      ]
+      "radii": [18, 30, 42, 54],
+      "radius": {
+        "ExtraLight": 22,
+        "Light": 32,
+        "Regular": 42,
+        "SemiBold": 51,
+        "Bold": 59
+      }
     },
     "Iosevka": {
       "variants": [
@@ -373,6 +349,26 @@
       "family": "ShangguSans",
       "styleMap": {
         "SemiBold": "Medium"
+      }
+    },
+    "inter": {
+      "repo": "rsms/inter",
+      "copyright": "Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)",
+      "tag": "v4.1",
+      "url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+      "archiveSha256": "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e",
+      "sha256": {
+        "LICENSE.txt": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+        "extras/otf/Inter-ExtraLight.otf": "09c80155d69174316313b9b81eabacea453aa76817f8fd4be9c3c263034b67f9",
+        "extras/otf/Inter-ExtraLightItalic.otf": "192a8080af58199aa5954ccf254ed44ffd8b09944807d8f2010b9b36f4343818",
+        "extras/otf/Inter-Light.otf": "0817fd071377740a8e1cba673baf2c726ef5e5c4e6e0962c6e5bdc096329586d",
+        "extras/otf/Inter-LightItalic.otf": "8a82ddbbea502c53257e021de334990f3db64b4d78b03abbb713e405603188d0",
+        "extras/otf/Inter-Regular.otf": "d4f2b9e148059a15f014cb0f0b8fea8cd11bfa447dd483bedf1b0adc0e2ba799",
+        "extras/otf/Inter-Italic.otf": "3bdf49f72ad2f2959a2619ceef700784504f6d17f502e2e2bc6edce5d43ca631",
+        "extras/otf/Inter-SemiBold.otf": "0a4d30778fa2dc239368d90fd854b88b27e7ede737450da72686a90eca66f02c",
+        "extras/otf/Inter-SemiBoldItalic.otf": "a350102650a86612efa66e0291315dba24be43e1f3716359c17d365376bea11e",
+        "extras/otf/Inter-Bold.otf": "9fc6261e817d0b1b2bf1953d8799bb1c837d11aeebbf83ae352e7b4d6de6425d",
+        "extras/otf/Inter-BoldItalic.otf": "84e07cd77951a855c668f71e63af261f42d019dc80e963326b4c560b1fca8dcd"
       }
     }
   }

@@ -63,9 +63,16 @@ function registerWeight(region, weight) {
 
   const east = registerSubsets(build, face, region, weight, rounding);
 
-  const upright = registerStyle(region, weight, east);
   const italic = config.styleOrder.find(s => config.styles[s].uprightStyleMap === weight);
-  return { face, psName, ...upright, italic: registerStyle(region, italic, east, upright.punct) };
+  const styles = {};
+  for (const family of ["Mono", "Gothic", "Ui"]) {
+    const upright = registerStyle(family, region, weight, east);
+    styles[family] = {
+      ...upright,
+      italic: registerStyle(family, region, italic, east, upright.punct),
+    };
+  }
+  return { face, psName, styles };
 }
 
 function registerLatin(weight) {
@@ -111,15 +118,55 @@ function registerLatin(weight) {
   return { western, latinSource, latin, latinProofs };
 }
 
-function registerStyle(region, weight, east, sharedPunct) {
+function registerInter(style) {
+  const source = sourceGoal("inter", `extras/otf/Inter-${style}.otf`);
+  const spec = config.latinGroups.Inter;
+  const radius = spec.radius[config.styles[style].uprightStyleMap ?? style];
+  const radii = style === "Regular" ? [...new Set([...spec.radii, radius])] : [radius];
+  const proofs = radii.map(r =>
+    file(`build/inter/latin/${r === radius ? style : `R-${r}`}.otf`, async (t, out) => {
+      const [input] = await t.need(
+        source,
+        de(out.dir),
+        fu("config.json"),
+        ...(await build.predefinedFuncs.FileList({ under: "make", pattern: "**/*.mjs" })(t)).map(
+          fu,
+        ),
+      );
+      await build.actions.node("make/latin/round.mjs", {
+        inter: true,
+        main: input.full,
+        o: out.full,
+        radius: r,
+      });
+    }),
+  );
+  return { western: proofs[radii.indexOf(radius)], proofs };
+}
+
+function registerStyle(family, region, weight, east, sharedPunct) {
+  const spec = config.families[family];
+  const flags = {
+    family,
+    subfamily: region,
+    region,
+    style: weight,
+    mono: !!spec.isMono,
+    goth: !!spec.isGothic,
+    pwid: !!spec.isPWID,
+    tnum: !!spec.isTNUM,
+  };
   const italize = Boolean(config.styles[weight].uprightStyleMap);
-  const { western } = latinTargets.get(weight);
-  const prefix = region === "SC" ? "" : `${region}-`;
+  const { western } = (flags.mono ? latinTargets : interTargets).get(weight);
+  const label = family === "Ui" ? "UI" : family;
+  const prefix = flags.mono ? (region === "SC" ? "" : `${region}-`) : `${label}-${region}-`;
+  const dir = flags.mono ? "build/mono" : "build/inter/parts";
+  const output = flags.mono ? dir : "build/inter/OTF";
   // Build punctuation from upright sources once. Pass 1 applies the slant exactly once.
   const punct =
     sharedPunct ??
     ["as", "ws", "fe-misc"].map(block =>
-      file(`build/mono/${prefix}${weight}-${block}.otf`, async (t, out) => {
+      file(`${dir}/${prefix}${weight}-${block}.otf`, async (t, out) => {
         const [lgc, main] = await t.need(
           western,
           east.nonKanji,
@@ -129,18 +176,14 @@ function registerStyle(region, weight, east, sharedPunct) {
           ),
         );
         await build.actions.node(`make/punct/${block}.mjs`, {
-          family: "Mono",
-          subfamily: region,
-          region,
-          style: weight,
-          mono: true,
+          ...flags,
           main: main.full,
           lgc: lgc.full,
           o: out.full,
         });
       }),
     );
-  const mono = file(`build/mono/SarasaRoundedMono${region}-${weight}.otf`, async (t, out) => {
+  const fast = file(`${output}/SarasaRounded${label}${region}-${weight}.otf`, async (t, out) => {
     const [lgc, as, ws, feMisc, kanji, hangul] = await t.need(
       western,
       ...punct,
@@ -152,15 +195,8 @@ function registerStyle(region, weight, east, sharedPunct) {
       fu("package.json"),
       ...(await build.predefinedFuncs.FileList({ under: "make", pattern: "**/*.mjs" })(t)).map(fu),
     );
-    const style = {
-      family: "Mono",
-      subfamily: region,
-      region,
-      style: weight,
-      mono: true,
-      italize,
-    };
-    const pass1 = `build/mono/${prefix}${weight}-pass1.otf`;
+    const style = { ...flags, italize };
+    const pass1 = `${dir}/${prefix}${weight}-pass1.otf`;
     const { version } = JSON.parse(await fs.readFile("package.json", "utf8"));
     await build.actions.node("make/pass1/index.mjs", {
       ...style,
@@ -179,8 +215,8 @@ function registerStyle(region, weight, east, sharedPunct) {
       o: out.full,
     });
   });
-  const release = file(`out/OTF/SarasaRoundedMono${region}-${weight}.otf`, async (t, out) => {
-    const [input, script] = await t.need(mono, fu("make/pass2/subroutinize.mjs"), de(out.dir));
+  const release = file(`out/OTF/SarasaRounded${label}${region}-${weight}.otf`, async (t, out) => {
+    const [input, script] = await t.need(fast, fu("make/pass2/subroutinize.mjs"), de(out.dir));
     await build.actions.run(
       process.execPath,
       "--max-old-space-size=10240",
@@ -191,15 +227,19 @@ function registerStyle(region, weight, east, sharedPunct) {
   });
 
   phony(`otf-fast-${prefix}${weight}`, async t => {
-    await t.need(mono);
+    await t.need(fast);
   });
   phony(`otf-${prefix}${weight}`, async t => {
     await t.need(release);
   });
-  return { mono, release, punct };
+  return { fast, release, punct };
 }
 const weights = config.styleOrder.filter(w => config.styles[w].rounding);
 const latinTargets = new Map(config.styleOrder.map(style => [style, registerLatin(style)]));
+const interTargets = new Map(config.styleOrder.map(style => [style, registerInter(style)]));
+phony("round-inter", async t => {
+  await t.need(...interTargets.get("Regular").proofs);
+});
 const regions = new Map(
   config.subfamilyOrder.map(region => [
     region,
@@ -207,6 +247,13 @@ const regions = new Map(
   ]),
 );
 const { face: sc, psName } = regions.get("SC")[weights.indexOf("Regular")];
+phony("preview-inter", async t => {
+  const { Gothic, Ui } = regions.get("SC")[weights.indexOf("Regular")].styles;
+  await t.need(...interTargets.get("Regular").proofs);
+  await t.need(Gothic.fast);
+  await t.need(Ui.fast);
+  await build.actions.run(process.execPath, "tools/preview-inter.mjs");
+});
 const { latinSource, latin, latinProofs } = latinTargets.get("Regular");
 phony("extract", async context => {
   await context.need(sc);
@@ -258,25 +305,32 @@ async function buildStyles(t, targets, key, slopes) {
   }
 }
 
-for (const [region, targets] of regions) {
-  for (const [mode, key] of [
-    ["otf", "release"],
-    ["otf-fast", "mono"],
-  ]) {
-    phony(`${mode}-${region}`, t => buildStyles(t, targets, key, "both"));
-    if (region === "SC") {
-      phony(mode, t => buildStyles(t, targets, key, "upright"));
-      phony(`${mode}-italic`, t => buildStyles(t, targets, key, "italic"));
-      phony(`${mode}-all`, t => buildStyles(t, targets, key, "both"));
-    }
-  }
-}
 for (const [mode, key] of [
   ["otf", "release"],
-  ["otf-fast", "mono"],
+  ["otf-fast", "fast"],
 ]) {
-  phony(`${mode}-regions`, async t => {
-    for (const targets of regions.values()) await buildStyles(t, targets, key, "both");
+  for (const family of ["Mono", "Gothic", "Ui"]) {
+    const name = family === "Mono" ? mode : `${mode}-${family === "Ui" ? "UI" : family}`;
+    const byRegion = new Map();
+    for (const [region, entries] of regions) {
+      const targets = entries.map(e => e.styles[family]);
+      byRegion.set(region, targets);
+      phony(`${name}-${region}`, t => buildStyles(t, targets, key, "both"));
+      if (region === "SC") {
+        phony(name, t => buildStyles(t, targets, key, "upright"));
+        phony(`${name}-italic`, t => buildStyles(t, targets, key, "italic"));
+        phony(`${name}-all`, t => buildStyles(t, targets, key, "both"));
+      }
+    }
+    phony(`${name}-regions`, async t => {
+      for (const targets of byRegion.values()) await buildStyles(t, targets, key, "both");
+    });
+  }
+  phony(`${mode}-inter-regions`, async t => {
+    for (const entries of regions.values())
+      for (const entry of entries) {
+        await buildStyles(t, [entry.styles.Gothic, entry.styles.Ui], key, "both");
+      }
   });
 }
 export default build;
