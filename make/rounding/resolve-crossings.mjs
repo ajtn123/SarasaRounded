@@ -1,0 +1,67 @@
+import { crossings } from "./crossings.mjs";
+
+// Validate the coordinates that CFF will actually encode. In particular,
+// rounding a near-tangent by one fixed-point unit can create a crossing.
+export function quantizeContour(contour) {
+  for (const p of contour) {
+    p.x = Math.round(p.x * 65536) / 65536;
+    p.y = Math.round(p.y * 65536) / 65536;
+  }
+  return contour;
+}
+
+const count = contours => crossings(contours, 256);
+
+// Only pay for the per-contour search if the complete outline gained crossings.
+// Check self and inter-contour crossings separately when the source has overlaps.
+export function resolveCrossings(source, rounded, retry) {
+  const total = count(rounded);
+  if (!total) return rounded;
+  const limit = count(source);
+  const self = limit ? source.map(c => count([c])) : [];
+  const between = limit - self.reduce((sum, n) => sum + n, 0);
+  function safe(contours, n) {
+    if (n > limit) return false;
+    if (!n) return true;
+    for (const [i, c] of contours.entries()) {
+      const own = count([c]);
+      if (own > self[i]) return false;
+      n -= own;
+    }
+    return n <= between;
+  }
+  if (safe(rounded, total)) return rounded;
+
+  // Start with the safe source. A failed probe restores the last accepted
+  // contour, keeping both its neighbours and previous improvements intact.
+  const result = source.slice();
+  for (const [i, c] of source.entries()) {
+    if (rounded[i] === c) continue;
+    const accept = candidate => {
+      const previous = result[i];
+      result[i] = candidate;
+      if (safe(result, count(result))) return true;
+      result[i] = previous;
+      return false;
+    };
+    // The full-size retry can disable slanted caps or protect attachments.
+    if (accept(rounded[i]) || accept(retry(c, 1))) continue;
+    // Probe the old fallback sizes first, since success need not be monotone.
+    let low = 0,
+      high = 1;
+    for (const scale of [0.75, 0.5, 0.25]) {
+      if (accept(retry(c, scale))) {
+        low = scale;
+        break;
+      }
+      high = scale;
+    }
+    // Refine the largest safe sample to within 1/128 of the requested radius.
+    while (high - low > 1 / 128) {
+      const mid = (low + high) / 2;
+      if (accept(retry(c, mid))) low = mid;
+      else high = mid;
+    }
+  }
+  return result;
+}

@@ -6,7 +6,7 @@ import { prepareLatinGlyphs } from "../glyph-overrides.mjs";
 import { dropHints } from "../helpers/drop.mjs";
 import { saveFeatureParams } from "../helpers/feature-params.mjs";
 import { readFont, writeFont } from "../helpers/font-io.mjs";
-import { resolveCrossings } from "../rounding/resolve-crossings.mjs";
+import { quantizeContour, resolveCrossings } from "../rounding/resolve-crossings.mjs";
 import { roundContour } from "../rounding/round-contour.mjs";
 
 export const radii = [12, 24, 36, 52];
@@ -68,14 +68,8 @@ export default async function roundLatin({ main, o, radius, inter = false }) {
       : undefined;
     // Test the exact coordinates that will be written to CFF. Shared
     // endpoints can otherwise drift apart by one fixed-point unit.
-    const round = (c, factor, guard = protect) => {
-      const result = roundContour(c, radius * factor, inner * factor, false, false, guard);
-      for (const p of result) {
-        p.x = Math.round(p.x * 65536) / 65536;
-        p.y = Math.round(p.y * 65536) / 65536;
-      }
-      return result;
-    };
+    const round = (c, factor, guard = protect) =>
+      quantizeContour(roundContour(c, radius * factor, inner * factor, false, false, guard));
     const rounded = contours.map(c => round(c, 1));
     g.geometry.contours = resolveCrossings(contours, rounded, (c, factor) => {
       // Preserve the attachment of overlapping components without reducing
