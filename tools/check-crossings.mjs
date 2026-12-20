@@ -17,7 +17,7 @@ const [output = "out/OTF", report = `build/${prefix}cross-report`, ...styles] = 
 await fs.mkdir(report, { recursive: true });
 const contoursOf = g => g?.geometry?.contours ?? [];
 const byName = f => new Map([...f.glyphs.decideOrder()].map(g => [g.name, g]));
-const selfCount = c => c.reduce((sum, p) => sum + crossings([p], 64), 0);
+const selfCount = c => c.reduce((sum, p) => sum + crossings([p], 256), 0);
 
 async function audit(style) {
   const weight = config.styles[style].uprightStyleMap ?? style;
@@ -31,8 +31,7 @@ async function audit(style) {
   const rows = [];
   for (const [i, g] of glyphs.entries()) {
     const c = contoursOf(g);
-    if (!crossings(c, 16)) continue;
-    const n = crossings(c, 64);
+    const n = crossings(c, 256);
     if (n) rows.push({ i, cp: codes.get(g) ?? [], n, self: selfCount(c) });
   }
   // Pass 2 appends Hangul, then Han. Check this order before resolving unencoded glyphs.
@@ -75,7 +74,7 @@ async function audit(style) {
         c = contoursOf(other.get(name));
       }
     }
-    r.srcN = crossings(c, 64);
+    r.srcN = crossings(c, 256);
     r.srcSelf = selfCount(c);
   }
   const added = rows.filter(r => !r.srcN);
