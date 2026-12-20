@@ -1,5 +1,6 @@
 // Regular SC experiment. Run with Node from the repository root.
 // node tools/hint-trial.mjs prepare|hint|verify Mono|Gothic [B|C]
+// node --max-old-space-size=12288 tools/hint-trial.mjs subr|check-subr Mono|Gothic A|C
 // The hint stage requires AFDKO 5.0.1 (otfautohint and tx on PATH).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -110,7 +111,61 @@ function hint() {
 if (action === "prepare") await prepare();
 else if (action === "hint") hint();
 else if (action === "verify") await verify();
+else if (action === "subr" || action === "check-subr") await checkSubr();
 else throw new Error("Unknown action");
+
+async function checkSubr() {
+  assert(["A", "C"].includes(variant));
+  const target = path.join(root, "subr", variant, name);
+  if (action === "subr") {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    const result = spawnSync(
+      process.execPath,
+      [...process.execArgv, "make/pass2/subroutinize.mjs", out, target],
+      { stdio: "inherit" },
+    );
+    if (result.error) throw result.error;
+    assert.equal(result.status, 0);
+  }
+  const before = load(out).tables;
+  const after = load(target).tables;
+  assert.equal(before.size, after.size);
+  for (const [tag, data] of before) {
+    if (tag === cffTag) continue;
+    const actual = after.get(tag);
+    if (tag === "head") data.copy(actual, 8, 8, 12); // checkSumAdjustment
+    assert(data.equals(actual), tag);
+  }
+  const left = await readFont(out);
+  const right = await readFont(target);
+  assert.equal(left.cff.fdArray.length, right.cff.fdArray.length);
+  for (const [index, fd] of left.cff.fdArray.entries()) {
+    const priv = right.cff.fdArray[index].privateDict;
+    for (const [key, value] of Object.entries(fd.privateDict)) {
+      if (["defaultWidthX", "nominalWidthX"].includes(key)) continue;
+      assert.deepEqual(priv[key], value, `FD ${index} ${key}`);
+    }
+  }
+  const glyphs = order(right);
+  assert.equal(order(left).length, glyphs.length);
+  for (const [i, g] of order(left).entries()) {
+    const other = glyphs.at(i);
+    assert.equal(left.cff.fdSelect.get(g), right.cff.fdSelect.get(other), `FD ${i}`);
+    assert.equal(g.horizontal.end, other.horizontal.end);
+    assert(sameShape(g.geometry?.contours ?? [], other.geometry?.contours ?? []), `Shape ${i}`);
+    assert.deepEqual(other.hints, g.hints, `Hints ${i}`);
+  }
+  const bytes = fs.statSync(out).size;
+  const compressed = fs.statSync(target).size;
+  console.log({
+    family,
+    variant,
+    glyphs: glyphs.length,
+    bytes,
+    compressed,
+    saved: bytes - compressed,
+  });
+}
 
 function sameShape(a, b) {
   if (a.length !== b.length) return false;
