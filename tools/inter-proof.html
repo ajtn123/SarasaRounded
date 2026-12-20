@@ -34,6 +34,13 @@
     .radii { margin-top:20px }
     .radius { display:grid; grid-template-columns:70px minmax(0,1fr); align-items:baseline; padding:10px 0; border-bottom:1px solid var(--rule) }
     .radius:last-child { border:none }
+    details { margin-top:20px }
+    summary { cursor:pointer; font-size:19px; font-weight:600; color:var(--accent) }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(142px,1fr)); gap:10px; margin-top:12px }
+    .alternate { padding:6px; background:#fff; border-radius:8px; text-align:center }
+    .alternate small { display:block; font:14px monospace; padding-top:6px }
+    .alternate span { display:inline-block; width:50%; font:40px/1.65 ProofGothic }
+    .alternate span:last-child { color:var(--accent); font-feature-settings:"ss09" 1 }
     #latin { margin:14px 0; color:#324c55 }
     @media(max-width:850px){.pair{grid-template-columns:1fr}section{padding:16px}}
   </style>
@@ -52,7 +59,7 @@ Inter  WiFi  09:41　東京 あ 한글</textarea>
     <label>OpenType　<select id="feature"><option value="">默认造型</option></select></label>
     <button type="button" id="reset">恢复样文</button>
   </div>
-  <p>变体按字符生效。中文引号沿用地区字形，UI 的等宽数字不会随 ss05、ss06 变成带圈或方框数字。</p>
+  <p>默认使用地区标点。选择 ss09 可切换到 Inter 的标点和围合字符。UI 的等宽数字不会随 ss05、ss06 变成带圈或方框数字。</p>
   <div class="pair">
     <section>
       <div class="row"><h2>Gothic</h2><small>比例数字 · 全宽引号</small></div>
@@ -63,6 +70,11 @@ Inter  WiFi  09:41　東京 あ 한글</textarea>
       <div class="ui sample"></div><div class="ui demo"></div>
     </section>
   </div>
+  <details>
+    <summary>逐字对比 ss09 · Gothic SC</summary>
+    <p>左侧为默认字形，右侧绿色为 Inter 字形。两个组合标记用 A 作底字。</p>
+    <div class="grid"><!-- alternates --></div>
+  </details>
   <section class="radii">
     <div class="row"><h2>Inter 圆角半径</h2><small>相同汉字作参照 · 1000 UPM</small></div>
     <textarea id="latin" aria-label="半径样文" rows="1" spellcheck="false">设计系统　Hagft 1247　Update 09:41</textarea>
@@ -76,7 +88,8 @@ Inter  WiFi  09:41　東京 あ 한글</textarea>
       cv09:["平顶 3","333   123"],cv10:["大写 G 短竖","G   Gothic"],cv11:["单层 a","a   banana"],cv12:["紧凑 f","f   font"],
       cv13:["紧凑 t","t   text"],cv14:["大写 ẞ","ẞ   STRAẞE"],
       ss01:["开口数字","3469"],ss02:["易混字符","0O   I1l   ß"],ss03:["圆形引号与逗号",", ;   Ģ Ķ ķ"],ss04:["易混字符，保留原零","0O   I1l   ß"],
-      ss05:["带圈字符","ABCD   0123"],ss06:["方框字符","ABCD   0123"],ss07:["方形标点","i j ! ? : ;"],ss08:["方形引号","ʼ ˮ ‛ ‟"]
+      ss05:["带圈字符","ABCD   0123"],ss06:["方框字符","ABCD   0123"],ss07:["方形标点","i j ! ? : ;"],ss08:["方形引号","ʼ ˮ ‛ ‟"],
+      ss09:["Inter 标点与围合字符","“更新” · • ‧ — … ① ➀ Ⓐ"]
     };
     const feature = byId("feature");
     for(const [tag,[label]] of Object.entries(features)) feature.add(new Option(tag+"　"+label,tag));
@@ -96,7 +109,7 @@ Inter  WiFi  09:41　東京 あ 한글</textarea>
     };
     refresh();
     Promise.all(Array.from(document.fonts,f=>f.load())).then(()=>{
-      byId("state").textContent="Inter {{version}}　/　R{{radius}}　/　22 种变体";
+      byId("state").textContent="Inter {{version}}　/　R{{radius}}　/　23 种变体";
     }).catch(()=>{byId("state").textContent="部分字体未能加载，请勿依赖回退字体比较";});
   </script>
 </body>

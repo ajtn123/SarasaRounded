@@ -184,11 +184,12 @@ function registerStyle(family, region, weight, east, sharedPunct) {
       }),
     );
   const fast = file(`${output}/SarasaRounded${label}${region}-${weight}.otf`, async (t, out) => {
-    const [lgc, as, ws, feMisc, kanji, hangul] = await t.need(
+    const [lgc, as, ws, feMisc, kanji, hangul, fallback] = await t.need(
       western,
       ...punct,
       east.kanji,
       east.hangul,
+      ...(flags.mono ? [] : [latinTargets.get(weight).western]),
       de(out.dir),
 
       fu("config.json"),
@@ -202,6 +203,7 @@ function registerStyle(family, region, weight, east, sharedPunct) {
       ...style,
       version,
       main: lgc.full,
+      fallback: flags.mono ? undefined : fallback.full,
       as: as.full,
       ws: ws.full,
       feMisc: feMisc.full,

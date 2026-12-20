@@ -46,21 +46,21 @@ function metrics(tables, count) {
   for (let p = 4; p < 4 + 8 * cmap.readUInt16BE(2); p += 8) {
     const b = cmap.subarray(cmap.readUInt32BE(p + 4));
     if (b.readUInt16BE(0) !== 12) continue;
-    let coverage = 0;
+    const codes = new Set();
     const sample = new Map();
     for (let j = 16; j < 16 + 12 * b.readUInt32BE(12); j += 12) {
       const first = b.readUInt32BE(j),
         last = b.readUInt32BE(j + 4),
         base = b.readUInt32BE(j + 8);
       assert(first <= last && base + last - first < count);
-      coverage += last - first + 1;
+      for (let cp = first; cp <= last; cp++) if (base + cp - first) codes.add(cp);
       for (const c of "0123456789iW中あ한“”") {
         const cp = c.codePointAt(0);
         if (cp >= first && cp <= last)
           sample.set(c, widths.readUInt16BE(4 * Math.min(n - 1, base + cp - first)));
       }
     }
-    return { sample, coverage };
+    return { sample, codes };
   }
   assert.fail("Missing UCS-4 cmap");
 }
@@ -70,8 +70,23 @@ for (const style of config.styleOrder) {
   const input = sourcePath(config, "inter", `extras/otf/Inter-${style}.otf`);
   const src = FontIo.readSfntOtf(await fs.readFile(input)).tables;
   const srcNames = names(src.get("name"));
+  const donor = FontIo.readSfntOtf(
+    await fs.readFile(sourcePath(config, "iosevka", `Iosevka-${style}.ttf`)),
+  ).tables;
+  const interCodes = metrics(src, src.get("maxp").readUInt16BE(4)).codes;
+  const donorCodes = metrics(donor, donor.get("maxp").readUInt16BE(4)).codes;
+  const pua = [...interCodes].filter(c => c >= 0xe000 && c <= 0xf8ff);
   const required = ["GSUB", "GPOS"].map(t => [t, features(src, t)]);
   for (const region of regions.length ? regions : config.subfamilyOrder) {
+    const east = region === config.fontSources.shanggu.region ? "shanggu" : "shs";
+    const weight = config.styles[style].uprightStyleMap ?? style;
+    const cjk = FontIo.readSfntOtf(
+      await fs.readFile(`build/${east}/${region}-${weight}.otf`),
+    ).tables;
+    const expected = metrics(cjk, cjk.get("maxp").readUInt16BE(4)).codes;
+    for (const cp of interCodes) expected.add(cp);
+    const before = expected.size;
+    for (const cp of donorCodes) expected.add(cp);
     for (const family of families) {
       const file = `SarasaRounded${family}${region}-${style}.otf`;
       const data = await fs.readFile(path.join(root, file));
@@ -88,10 +103,13 @@ for (const style of config.styleOrder) {
       assert.equal(labels.get(17), config.styles[style].name, file);
       assert(!unique.has(labels.get(6)), file);
       unique.add(labels.get(6));
-      const east = region === config.fontSources.shanggu.region ? "shanggu" : "shs";
       assert.equal(
         labels.get(0),
-        [config.fontSources.inter.copyright, config.fontSources[east].copyright].join(" "),
+        [
+          config.fontSources.inter.copyright,
+          config.fontSources.iosevka.copyright,
+          config.fontSources[east].copyright,
+        ].join(" "),
         file,
       );
       let variants = 0;
@@ -105,14 +123,27 @@ for (const style of config.styleOrder) {
           variants++;
         }
       }
-      const { sample, coverage } = metrics(tables, count);
+      const { sample, codes } = metrics(tables, count);
+      assert.equal(codes.size, expected.size, file);
+      for (const cp of expected) assert(codes.has(cp), `${file} missing U+${cp.toString(16)}`);
+      assert(labels.get(features(tables, "GSUB").get("ss09")), file);
       const digits = [..."0123456789"].map(c => sample.get(c));
       assert(digits.every(w => w > 0));
       assert.equal(new Set(digits).size === 1, family === "UI", file);
       assert(sample.get("i") < sample.get("W"), file);
       for (const c of "中あ한") assert.equal(sample.get(c), 1000, file);
       for (const c of "“”") assert.equal(sample.get(c) === 1000, family === "Gothic", file);
-      rows.push([family, region, style, count, 65535 - count, coverage, variants]);
+      rows.push([
+        family,
+        region,
+        style,
+        count,
+        65535 - count,
+        codes.size,
+        variants + 1,
+        pua.length,
+        codes.size - before,
+      ]);
     }
   }
 }
@@ -121,5 +152,5 @@ console.log(rows.length, "faces", Math.min(...counts), "to", Math.max(...counts)
 if (!regions.length)
   await fs.writeFile(
     path.join(root, "../capacity.csv"),
-    `family,region,style,glyphs,free,codepoints,cv_ss\n${rows.map(row => row.join(",")).join("\n")}\n`,
+    `family,region,style,glyphs,free,codepoints,cv_ss,inter_pua,iosevka_added\n${rows.map(row => row.join(",")).join("\n")}\n`,
   );

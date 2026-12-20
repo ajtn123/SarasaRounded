@@ -9,8 +9,9 @@ import { dropCharacters, dropFeature } from "../helpers/drop.mjs";
 import { saveFeatureParams } from "../helpers/feature-params.mjs";
 import { readFont, writeFont } from "../helpers/font-io.mjs";
 import { italize } from "../helpers/geometry.mjs";
-import { isEnclosedAlphanumerics, isIdeograph, isKorean, isPua } from "../helpers/unicode-kind.mjs";
+import { isIdeograph, isKorean, isPua } from "../helpers/unicode-kind.mjs";
 
+import { addInterAlternates, fillMissing, interAlternates } from "./inter.mjs";
 import { setFontMetadata } from "./metadata.mjs";
 
 const __dirname = url.fileURLToPath(new URL(".", import.meta.url));
@@ -29,7 +30,7 @@ async function pass(argv) {
   if (main.head.unitsPerEm !== 1000) CliProc.rebaseFont(main, 1000);
 
   // Bake tnum for UI
-  if (argv.tnum) bakeFeature("tnum", main, c => c !== 0x2d);
+  if (argv.tnum) bakeFeature("tnum", main, c => c !== 0x2d && !isPua(c));
 
   if (argv.latinCfg?.bakeFeatures) {
     for (const feature of argv.latinCfg.bakeFeatures) {
@@ -46,8 +47,7 @@ async function pass(argv) {
 
   initVhea(main, as);
 
-  // Drop enclosed alphanumerics and PUA
-  if (!argv.mono) dropCharacters(main, c => isEnclosedAlphanumerics(c) || isPua(c));
+  const forms = argv.mono ? null : interAlternates(main, as, ws);
 
   if (argv.italize) {
     italize(as, +9.4);
@@ -61,6 +61,13 @@ async function pass(argv) {
 
   dropCharacters(main, c => isIdeograph(c) || isKorean(c)); // Further filter out FE glyphs
   restoreParams();
+  if (forms) {
+    addInterAlternates(main, forms);
+    const fallback = await readFont(argv.fallback);
+    initVhea(fallback, as);
+    fillMissing(main, fallback);
+  }
+  const restoreMerged = saveFeatureParams(main);
   const eastAsian = argv.subfamily === shanggu.region ? shanggu : shs;
   setFontMetadata(
     main,
@@ -69,7 +76,9 @@ async function pass(argv) {
     ENCODINGS[argv.subfamily],
     {
       en_US: {
-        copyright: `${(argv.mono ? iosevka : inter).copyright} ${eastAsian.copyright}`,
+        copyright: [!argv.mono && inter.copyright, iosevka.copyright, eastAsian.copyright]
+          .filter(Boolean)
+          .join(" "),
         version: `Version ${argv.version}`,
         family: `${globalConfig.families[argv.family].naming.en_US} ${argv.subfamily}`,
         style: globalConfig.styles[argv.style].name,
@@ -90,7 +99,7 @@ async function pass(argv) {
 
   CliProc.gcFont(main, Ot.ListGlyphStoreFactory);
 
-  restoreParams();
+  restoreMerged();
   await writeFont(argv.o, main);
 }
 

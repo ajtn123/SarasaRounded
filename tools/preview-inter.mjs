@@ -1,11 +1,26 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
+import { readFont } from "../make/helpers/font-io.mjs";
 import { sourcePath } from "../make/sources.mjs";
 
 const config = JSON.parse(await fs.readFile("config.json", "utf8"));
 const spec = config.latinGroups.Inter;
 const root = "build/inter";
+async function alternateRows() {
+  const font = await readFont(path.join(root, "OTF/SarasaRoundedGothicSC-Regular.otf"));
+  const { lookups } = font.gsub.features.find(f => f.tag === "ss09");
+  return [...font.cmap.unicode.entries()]
+    .filter(([, g]) => lookups.some(lookup => lookup.mapping.has(g)))
+    .map(([cp]) => {
+      const char = String.fromCodePoint(cp);
+      const text = `${/\p{M}/u.test(char) ? "A" : ""}&#${cp};`;
+      const code = cp.toString(16).toUpperCase().padStart(4, "0");
+      return `<div class="alternate"><small>U+${code}</small><span>${text}</span><span>${text}</span></div>`;
+    })
+    .join("\n");
+}
+const alternates = await alternateRows();
 const faces = [
   ["Gothic", "OTF/SarasaRoundedGothicSC-Regular.otf"],
   ["UI", "OTF/SarasaRoundedUISC-Regular.otf"],
@@ -25,6 +40,7 @@ const css = await Promise.all(
 );
 const html = await fs.readFile(new URL("./inter-proof.html", import.meta.url), "utf8");
 const result = html
+  .replace("<!-- alternates -->", () => alternates)
   .replace("/* fonts */", () => css.join("\n"))
   .replace("<!-- radii -->", () =>
     ["Original", ...spec.radii.map(r => `R${r}`)]
