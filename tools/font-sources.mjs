@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+
+import { download, fetchSource, replaceFile } from "../make/sources.mjs";
+
+const [mode, ...args] = process.argv.slice(2);
+assert(["fetch", "check", "update"].includes(mode), "Expected fetch, check or update");
+const raw = await fs.readFile("config.json", "utf8");
+const config = JSON.parse(raw);
+const pins = config.fontSources;
+const keys = args.length ? [...new Set(args)] : Object.keys(pins);
+for (const key of keys) assert(Object.hasOwn(pins, key), `Unknown source ${key}`);
+let changed = false;
+for (const key of keys) {
+  if (mode === "fetch") {
+    await fetchSource(config, key);
+    continue;
+  }
+  const pin = pins[key];
+  const release = JSON.parse(
+    await download(`https://api.github.com/repos/${pin.repo}/releases/latest`),
+  );
+  const tag = release.tag_name;
+  assert(
+    !release.draft && !release.prerelease && /^v?\d+(?:\.\d+)+R?$/.test(tag),
+    `Invalid release for ${key}`,
+  );
+  if (tag === pin.tag) {
+    console.log(key, tag, "up to date");
+    continue;
+  }
+  console.log(key, pin.tag, "->", tag);
+  if (mode === "check") continue;
+  assert(pin.url.includes(`/${pin.tag}/`), `Missing release tag in ${pin.url}`);
+  pin.url = pin.url.replace(`/${pin.tag}/`, `/${tag}/`);
+  if (key === "iosevka") {
+    pin.url = pin.url.replace(`-${pin.tag.slice(1)}.zip`, `-${tag.slice(1)}.zip`);
+  }
+  pin.tag = tag;
+  if (pin.archiveSha256) {
+    const asset = release.assets.find(a => a.browser_download_url === pin.url);
+    assert(
+      asset && /^sha256:[a-f0-9]{64}$/.test(asset.digest),
+      `Release missing verified archive ${pin.url}`,
+    );
+    pin.archiveSha256 = asset.digest.slice(7);
+  }
+  await fetchSource(config, key, true);
+  changed = true;
+}
+if (changed) {
+  // Keep the previous pins usable until every new file passes validation.
+  const format = value => JSON.stringify(value, null, 2).replaceAll("\n", "\n  ");
+  const old = format(JSON.parse(raw).fontSources);
+  const text = raw.replaceAll("\r\n", "\n");
+  assert(text.includes(old), "Unexpected fontSources formatting");
+  assert.equal(await fs.readFile("config.json", "utf8"), raw, "config.json changed during update");
+  await replaceFile(
+    "config.json",
+    text.replace(old, () => format(pins)),
+  );
+  console.log("Updated config.json");
+}

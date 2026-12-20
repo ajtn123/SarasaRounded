@@ -1,0 +1,106 @@
+import fs from "node:fs";
+import path from "node:path";
+import * as url from "node:url";
+
+import { CliProc, Ot } from "ot-builder";
+
+import { bakeFeature } from "../helpers/bake-feature.mjs";
+import { dropCharacters, dropFeature } from "../helpers/drop.mjs";
+import { saveFeatureParams } from "../helpers/feature-params.mjs";
+import { readFont, writeFont } from "../helpers/font-io.mjs";
+import { italize } from "../helpers/geometry.mjs";
+import { isEnclosedAlphanumerics, isIdeograph, isKorean, isPua } from "../helpers/unicode-kind.mjs";
+
+import { setFontMetadata } from "./metadata.mjs";
+
+const __dirname = url.fileURLToPath(new URL(".", import.meta.url));
+const globalConfig = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../config.json")));
+const ENCODINGS = globalConfig.os2encodings;
+
+export default pass;
+async function pass(argv) {
+  const main = await readFont(argv.main);
+  const restoreParams = saveFeatureParams(main);
+  const as = await readFont(argv.as);
+  const ws = await readFont(argv.ws);
+  const feMisc = await readFont(argv.feMisc);
+
+  if (main.head.unitsPerEm !== 1000) CliProc.rebaseFont(main, 1000);
+
+  // Bake tnum for UI
+  if (argv.tnum) bakeFeature("tnum", main, c => c !== 0x2d);
+
+  if (argv.latinCfg?.bakeFeatures) {
+    for (const feature of argv.latinCfg.bakeFeatures) {
+      const filter = feature.range
+        ? c => c >= feature.range[0].codePointAt(0) && c <= feature.range[1].codePointAt(0)
+        : _ => true;
+      bakeFeature(feature.tag, main, filter);
+    }
+  }
+  if (argv.latinCfg?.dropFeatures) {
+    dropFeature(main.gsub, argv.latinCfg.dropFeatures);
+    dropFeature(main.gpos, argv.latinCfg.dropFeatures);
+  }
+
+  initVhea(main, as);
+
+  // Drop enclosed alphanumerics and PUA
+  if (!argv.mono) dropCharacters(main, c => isEnclosedAlphanumerics(c) || isPua(c));
+
+  if (argv.italize) {
+    italize(as, +9.4);
+    italize(ws, +9.4);
+    italize(feMisc, +9.4);
+  }
+
+  CliProc.mergeFonts(main, ws, Ot.ListGlyphStoreFactory);
+  CliProc.mergeFonts(main, as, Ot.ListGlyphStoreFactory, { preferOverride: true });
+  CliProc.mergeFonts(main, feMisc, Ot.ListGlyphStoreFactory);
+
+  dropCharacters(main, c => isIdeograph(c) || isKorean(c)); // Further filter out FE glyphs
+  restoreParams();
+  setFontMetadata(
+    main,
+    !!argv.mono,
+    globalConfig.nameTupleSelector[argv.subfamily],
+    ENCODINGS[argv.subfamily],
+    {
+      en_US: {
+        copyright:
+          argv.subfamily === globalConfig.shangguSource.region
+            ? `${globalConfig.copyright} ${globalConfig.shangguSource.copyright}`
+            : globalConfig.copyright,
+        version: `Version ${argv.version}`,
+        family: `${globalConfig.families[argv.family].naming.en_US} ${argv.subfamily}`,
+        style: globalConfig.styles[argv.style].name,
+      },
+      ...Object.fromEntries(
+        globalConfig.nameTupleSelector[argv.subfamily]
+          .filter(locale => locale !== "en_US")
+          .map(locale => [
+            locale,
+            {
+              family: `${globalConfig.families[argv.family].naming[locale]} ${argv.subfamily}`,
+              style: globalConfig.styles[argv.style].name,
+            },
+          ]),
+      ),
+    },
+  );
+
+  CliProc.gcFont(main, Ot.ListGlyphStoreFactory);
+
+  restoreParams();
+  await writeFont(argv.o, main);
+}
+
+function initVhea(main, as) {
+  main.vhea = structuredClone(as.vhea);
+  for (const g of main.glyphs.decideOrder()) {
+    g.vertical = {
+      start: main.head.unitsPerEm * 0.88,
+      end: main.head.unitsPerEm * -0.12,
+    };
+  }
+}

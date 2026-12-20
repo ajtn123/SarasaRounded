@@ -1,0 +1,269 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+
+import { FontIo } from "ot-builder";
+import verda from "verda";
+
+import { readFont, writeFont } from "./make/helpers/font-io.mjs";
+import { radii } from "./make/latin/round.mjs";
+import { ensureFile, matches, sourcePath } from "./make/sources.mjs";
+import { registerSubsets } from "./make/subsets.mjs";
+
+export const build = verda.create();
+const { file, phony } = build.ruleTypes;
+const { fu, de } = build.rules;
+build.setJournal("build/.verda-build-journal");
+build.setSelfTracking();
+
+const config = JSON.parse(await fs.readFile("config.json", "utf8"));
+const sources = new Map();
+function sourceGoal(key, name) {
+  const target = sourcePath(config, key, name);
+  if (!sources.has(target)) {
+    sources.set(
+      target,
+      file(target, async t => {
+        await t.need(fu("config.json"), fu("make/sources.mjs"));
+        await ensureFile(config, key, name);
+      }),
+    );
+  }
+  return sources.get(target);
+}
+
+function registerWeight(region, weight) {
+  const rounding = config.styles[weight].rounding;
+  const suffix = config.shsSourceMap.styleMap[weight] ?? weight;
+  const shanggu = region === config.shangguSource.region;
+  const family = shanggu ? config.shangguSource.family : config.shsSourceMap.region[region];
+  const psName = `${family}-${suffix}`;
+  const source = shanggu
+    ? sourceGoal("shanggu", `${family}/${psName}.otf`)
+    : sourceGoal("shs", `SourceHanSans-${suffix}.ttc`);
+  const face = file(
+    `build/${shanggu ? "shanggu" : "shs"}/${region}-${weight}.otf`,
+    async (context, out) => {
+      const [input] = await context.need(source, fu("config.json"), de(out.dir));
+      const buf = await fs.readFile(input.full);
+      const faces = shanggu ? [FontIo.readSfntOtf(buf)] : FontIo.readSfntTtc(buf);
+      const selected = faces.filter(f => matches(f, psName));
+      assert.equal(selected.length, 1, psName);
+      assert(selected[0].tables.has("CFF "));
+      await fs.writeFile(out.full, shanggu ? buf : FontIo.writeSfntOtf(selected[0]));
+    },
+  );
+
+  const east = registerSubsets(build, face, region, weight, rounding);
+
+  const upright = registerStyle(region, weight, east);
+  const italic = config.styleOrder.find(s => config.styles[s].uprightStyleMap === weight);
+  return { face, psName, ...upright, italic: registerStyle(region, italic, east, upright.punct) };
+}
+
+function registerLatin(weight) {
+  const rounding = config.styles[config.styles[weight].uprightStyleMap ?? weight].rounding;
+  const latinSource = sourceGoal("iosevka", `Iosevka-${weight}.ttf`);
+  const latin = file(`build/latin-Iosevka/Iosevka-${weight}.otf`, async (t, out) => {
+    const [input] = await t.need(
+      latinSource,
+      de(out.dir),
+      fu("make/latin/build.mjs"),
+      fu("config.json"),
+      fu("make/latin/variants.mjs"),
+      fu("make/helpers/feature-params.mjs"),
+      fu("make/helpers/font-io.mjs"),
+      fu("make/helpers/drop.mjs"),
+    );
+    await build.actions.node("make/latin/build.mjs", { main: input.full, o: out.full });
+  });
+  const choices =
+    weight === "Regular" ? [...new Set([...radii, rounding.latin])] : [rounding.latin];
+  const latinProofs = choices.map(radius =>
+    file(
+      `build/latin-rounded/${weight === "Regular" ? `R${radius}` : weight}.otf`,
+      async (t, out) => {
+        const [input] = await t.need(
+          latin,
+          de(out.dir),
+          fu("config.json"),
+          fu("make/latin/round.mjs"),
+          fu("make/glyph-overrides.mjs"),
+          fu("make/rounding/crossings.mjs"),
+          fu("make/rounding/resolve-crossings.mjs"),
+          fu("make/rounding/round-contour.mjs"),
+          fu("make/rounding/contours.mjs"),
+          fu("make/rounding/geometry.mjs"),
+        );
+        await build.actions.node("make/latin/round.mjs", { main: input.full, o: out.full, radius });
+      },
+    ),
+  );
+  const western = latinProofs[choices.indexOf(rounding.latin)];
+
+  return { western, latinSource, latin, latinProofs };
+}
+
+function registerStyle(region, weight, east, sharedPunct) {
+  const italize = Boolean(config.styles[weight].uprightStyleMap);
+  const { western } = latinTargets.get(weight);
+  const prefix = region === "SC" ? "" : `${region}-`;
+  // Build punctuation from upright sources once. Pass 1 applies the slant exactly once.
+  const punct =
+    sharedPunct ??
+    ["as", "ws", "fe-misc"].map(block =>
+      file(`build/mono/${prefix}${weight}-${block}.otf`, async (t, out) => {
+        const [lgc, main] = await t.need(
+          western,
+          east.nonKanji,
+          de(out.dir),
+          ...(await build.predefinedFuncs.FileList({ under: "make", pattern: "**/*.mjs" })(t)).map(
+            fu,
+          ),
+        );
+        await build.actions.node(`make/punct/${block}.mjs`, {
+          family: "Mono",
+          subfamily: region,
+          region,
+          style: weight,
+          mono: true,
+          main: main.full,
+          lgc: lgc.full,
+          o: out.full,
+        });
+      }),
+    );
+  const mono = file(`build/mono/SarasaRoundedMono${region}-${weight}.otf`, async (t, out) => {
+    const [lgc, as, ws, feMisc, kanji, hangul] = await t.need(
+      western,
+      ...punct,
+      east.kanji,
+      east.hangul,
+      de(out.dir),
+
+      fu("config.json"),
+      fu("package.json"),
+      ...(await build.predefinedFuncs.FileList({ under: "make", pattern: "**/*.mjs" })(t)).map(fu),
+    );
+    const style = {
+      family: "Mono",
+      subfamily: region,
+      region,
+      style: weight,
+      mono: true,
+      italize,
+    };
+    const pass1 = `build/mono/${prefix}${weight}-pass1.otf`;
+    const { version } = JSON.parse(await fs.readFile("package.json", "utf8"));
+    await build.actions.node("make/pass1/index.mjs", {
+      ...style,
+      version,
+      main: lgc.full,
+      as: as.full,
+      ws: ws.full,
+      feMisc: feMisc.full,
+      o: pass1,
+    });
+    await build.actions.node("make/pass2/index.mjs", {
+      main: pass1,
+      italize,
+      kanji: kanji.full,
+      hangul: hangul.full,
+      o: out.full,
+    });
+  });
+  const release = file(`out/OTF/SarasaRoundedMono${region}-${weight}.otf`, async (t, out) => {
+    const [input, script] = await t.need(mono, fu("make/pass2/subroutinize.mjs"), de(out.dir));
+    await build.actions.run(
+      process.execPath,
+      "--max-old-space-size=10240",
+      script.full,
+      input.full,
+      out.full,
+    );
+  });
+
+  phony(`otf-fast-${prefix}${weight}`, async t => {
+    await t.need(mono);
+  });
+  phony(`otf-${prefix}${weight}`, async t => {
+    await t.need(release);
+  });
+  return { mono, release, punct };
+}
+const weights = config.styleOrder.filter(w => config.styles[w].rounding);
+const latinTargets = new Map(config.styleOrder.map(style => [style, registerLatin(style)]));
+const regions = new Map(
+  config.subfamilyOrder.map(region => [
+    region,
+    weights.map(weight => registerWeight(region, weight)),
+  ]),
+);
+const { face: sc, psName } = regions.get("SC")[weights.indexOf("Regular")];
+const { latinSource, latin, latinProofs } = latinTargets.get("Regular");
+phony("extract", async context => {
+  await context.need(sc);
+});
+phony("check", async context => {
+  const [input] = await context.need(sc, fu("make/helpers/font-io.mjs"));
+  const original = await readFont(input.full);
+  const dest = "build/shs/SC-roundtrip.otf";
+  await writeFont(dest, original);
+  const data = await fs.readFile(dest);
+  const { tables } = FontIo.readSfntOtf(data);
+  assert.equal(data.toString("ascii", 0, 4), "OTTO");
+  assert(tables.has("CFF ") && !tables.has("glyf"));
+  const result = await readFont(dest);
+  assert(result.name.records.some(r => r.nameID === 6 && r.value === psName));
+  assert.equal(result.glyphs.decideOrder().length, original.glyphs.decideOrder().length);
+  assert.equal(result.cmap.unicode.size, original.cmap.unicode.size);
+  for (const [cp, glyph] of original.cmap.unicode.entries()) {
+    const other = result.cmap.unicode.get(cp);
+    assert(other && other.horizontal.end === glyph.horizontal.end);
+  }
+  console.log(psName, result.glyphs.decideOrder().length, result.cmap.unicode.size, "CFF OK");
+});
+
+phony("latin", async t => {
+  await t.need(latin);
+});
+phony("check-latin", async t => {
+  const [input, output] = await t.need(latinSource, latin);
+  const { checkLatin } = await import("./make/latin/check.mjs");
+  await checkLatin(input.full, output.full);
+});
+
+phony("round-latin", async t => {
+  const [original, ...outputs] = await t.need(latin, ...latinProofs, fu("make/latin/compare.mjs"));
+  const { compare } = await import("./make/latin/compare.mjs");
+  await compare([original, ...outputs.slice(0, radii.length)].map(f => f.full));
+});
+
+async function buildStyles(t, targets, key, slopes) {
+  for (const target of targets) {
+    if (slopes !== "italic") await t.need(target[key]);
+    if (slopes !== "upright") await t.need(target.italic[key]);
+  }
+}
+
+for (const [region, targets] of regions) {
+  for (const [mode, key] of [
+    ["otf", "release"],
+    ["otf-fast", "mono"],
+  ]) {
+    phony(`${mode}-${region}`, t => buildStyles(t, targets, key, "both"));
+    if (region === "SC") {
+      phony(mode, t => buildStyles(t, targets, key, "upright"));
+      phony(`${mode}-italic`, t => buildStyles(t, targets, key, "italic"));
+      phony(`${mode}-all`, t => buildStyles(t, targets, key, "both"));
+    }
+  }
+}
+for (const [mode, key] of [
+  ["otf", "release"],
+  ["otf-fast", "mono"],
+]) {
+  phony(`${mode}-regions`, async t => {
+    for (const targets of regions.values()) await buildStyles(t, targets, key, "both");
+  });
+}
+export default build;

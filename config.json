@@ -1,0 +1,381 @@
+{
+  "buildOptions": {},
+  "familyOrder": ["Gothic", "Ui", "Mono", "MonoSlab", "Term", "TermSlab", "Fixed", "FixedSlab"],
+  "families": {
+    "Gothic": {
+      "isGothic": true,
+      "latinGroup": "Inter",
+      "naming": {
+        "en_US": "Sarasa Gothic",
+        "zh_CN": "更纱黑体",
+        "zh_TW": "更紗黑體",
+        "zh_HK": "更紗黑體",
+        "ja_JP": "更紗ゴシック",
+        "ko_KR": "사라사 고딕"
+      }
+    },
+    "Ui": {
+      "isPWID": true,
+      "isTNUM": true,
+      "latinGroup": "Inter",
+      "naming": {
+        "en_US": "Sarasa UI",
+        "zh_CN": "更纱黑体 UI",
+        "zh_TW": "更紗黑體 UI",
+        "zh_HK": "更紗黑體 UI",
+        "ja_JP": "更紗ゴシック UI",
+        "ko_KR": "사라사 고딕 UI"
+      }
+    },
+    "Mono": {
+      "isMono": true,
+      "latinGroup": "Iosevka",
+      "naming": {
+        "en_US": "Sarasa Rounded Mono",
+        "zh_CN": "等距更纱圆体",
+        "zh_TW": "等距更紗圓體",
+        "zh_HK": "等距更紗圓體",
+        "ja_JP": "更紗等幅丸ゴシック",
+        "ko_KR": "Sarasa Rounded Mono"
+      }
+    },
+    "Term": {
+      "isMono": true,
+      "isTerm": true,
+      "latinGroup": "IosevkaNTerm",
+      "naming": {
+        "en_US": "Sarasa Term",
+        "zh_CN": "Sarasa Term",
+        "zh_TW": "Sarasa Term",
+        "zh_HK": "Sarasa Term",
+        "ja_JP": "Sarasa Term",
+        "ko_KR": "Sarasa Term"
+      }
+    },
+    "Fixed": {
+      "isMono": true,
+      "isTerm": true,
+      "latinGroup": "IosevkaNFixed",
+      "naming": {
+        "en_US": "Sarasa Fixed",
+        "zh_CN": "Sarasa Fixed",
+        "zh_TW": "Sarasa Fixed",
+        "zh_HK": "Sarasa Fixed",
+        "ja_JP": "Sarasa Fixed",
+        "ko_KR": "Sarasa Fixed"
+      }
+    },
+    "MonoSlab": {
+      "isMono": true,
+      "latinGroup": "IosevkaNSlab",
+      "naming": {
+        "en_US": "Sarasa Mono Slab",
+        "zh_CN": "等距更纱黑体 Slab",
+        "zh_TW": "等距更紗黑體 Slab",
+        "zh_HK": "等距更紗黑體 Slab",
+        "ja_JP": "更紗等幅ゴシック Slab",
+        "ko_KR": "사라사 고정 폭고딕 Slab"
+      }
+    },
+    "TermSlab": {
+      "isMono": true,
+      "latinGroup": "IosevkaNTermSlab",
+      "isTerm": true,
+      "naming": {
+        "en_US": "Sarasa Term Slab",
+        "zh_CN": "Sarasa Term Slab",
+        "zh_TW": "Sarasa Term Slab",
+        "zh_HK": "Sarasa Term Slab",
+        "ja_JP": "Sarasa Term Slab",
+        "ko_KR": "Sarasa Term Slab"
+      }
+    },
+    "FixedSlab": {
+      "isMono": true,
+      "latinGroup": "IosevkaNFixedSlab",
+      "isTerm": true,
+      "naming": {
+        "en_US": "Sarasa Fixed Slab",
+        "zh_CN": "Sarasa Fixed Slab",
+        "zh_TW": "Sarasa Fixed Slab",
+        "zh_HK": "Sarasa Fixed Slab",
+        "ja_JP": "Sarasa Fixed Slab",
+        "ko_KR": "Sarasa Fixed Slab"
+      }
+    }
+  },
+  "styleOrder": [
+    "ExtraLight",
+    "ExtraLightItalic",
+    "Light",
+    "LightItalic",
+    "Regular",
+    "Italic",
+    "SemiBold",
+    "SemiBoldItalic",
+    "Bold",
+    "BoldItalic"
+  ],
+  "latinGroups": {
+    "Inter": {
+      "isCff": false,
+      "bakeFeatures": [
+        {
+          "tag": "ss03"
+        },
+        {
+          "tag": "cv10"
+        }
+      ],
+      "dropFeatures": [
+        "cv01",
+        "cv02",
+        "cv03",
+        "cv04",
+        "cv05",
+        "cv06",
+        "cv07",
+        "cv08",
+        "cv09",
+        "cv10",
+        "cv11",
+        "cv12",
+        "cv13",
+        "ss01",
+        "ss02",
+        "ss03",
+        "ss04",
+        "ss05",
+        "ss06",
+        "ss07",
+        "ss08"
+      ]
+    },
+    "Iosevka": {
+      "variants": [
+        "VLAA",
+        "VLAB",
+        "VLAC",
+        "VLAD",
+        "VLAE",
+        "VLAF",
+        "VLAG",
+        "VSAA",
+        "VSAB",
+        "VSAC",
+        "VSAD",
+        "VSAE",
+        "VSAF",
+        "VSAG",
+        "VSAH",
+        "VSAI",
+        "VSAJ",
+        "VSAK",
+        "VSAL",
+        "VSAM",
+        "VSAN",
+        "VSAO",
+        "VSAQ",
+        "VSAR",
+        "VSAS",
+        "VSAT",
+        "cv10",
+        "cv01",
+        "cv47",
+        "cv19",
+        "ss14",
+        "ss03",
+        "cv42",
+        "VDAE",
+        "cv02",
+        "cv08",
+        "cv06",
+        "cv61"
+      ]
+    }
+  },
+  "styles": {
+    "ExtraLight": {
+      "name": "ExtraLight",
+      "rounding": {
+        "outer": 25,
+        "inner": 10,
+        "latin": 19,
+        "stem": 33
+      }
+    },
+    "ExtraLightItalic": {
+      "name": "ExtraLight Italic",
+      "uprightStyleMap": "ExtraLight"
+    },
+    "Light": {
+      "name": "Light",
+      "rounding": {
+        "outer": 38,
+        "inner": 15,
+        "latin": 28,
+        "stem": 53
+      }
+    },
+    "LightItalic": {
+      "name": "Light Italic",
+      "uprightStyleMap": "Light"
+    },
+    "Regular": {
+      "name": "Regular",
+      "rounding": {
+        "outer": 52,
+        "inner": 21,
+        "latin": 36,
+        "stem": 82
+      }
+    },
+    "Italic": {
+      "name": "Italic",
+      "uprightStyleMap": "Regular"
+    },
+    "SemiBold": {
+      "name": "SemiBold",
+      "rounding": {
+        "outer": 61,
+        "inner": 24,
+        "latin": 46,
+        "stem": 104
+      }
+    },
+    "SemiBoldItalic": {
+      "name": "SemiBold Italic",
+      "uprightStyleMap": "SemiBold"
+    },
+    "Bold": {
+      "name": "Bold",
+      "rounding": {
+        "outer": 72,
+        "inner": 29,
+        "latin": 51,
+        "stem": 131
+      }
+    },
+    "BoldItalic": {
+      "name": "Bold Italic",
+      "uprightStyleMap": "Bold"
+    }
+  },
+  "subfamilyOrder": ["SC", "TC", "HC", "J", "K", "CL"],
+  "os2encodings": {
+    "J": {
+      "gbk": false,
+      "big5": false,
+      "jis": true,
+      "korean": false
+    },
+    "SC": {
+      "gbk": true,
+      "big5": false,
+      "jis": false,
+      "korean": false
+    },
+    "TC": {
+      "gbk": false,
+      "big5": true,
+      "jis": false,
+      "korean": false
+    },
+    "HC": {
+      "gbk": false,
+      "big5": true,
+      "jis": false,
+      "korean": false
+    },
+    "CL": {
+      "gbk": false,
+      "big5": true,
+      "jis": false,
+      "korean": false
+    },
+    "K": {
+      "gbk": false,
+      "big5": false,
+      "jis": false,
+      "korean": true
+    }
+  },
+  "nameTupleSelector": {
+    "J": ["en_US", "ja_JP"],
+    "K": ["en_US", "ko_KR"],
+    "SC": ["en_US", "zh_CN"],
+    "TC": ["en_US", "zh_TW"],
+    "HC": ["en_US", "zh_HK"],
+    "CL": ["en_US", "zh_TW"]
+  },
+  "copyright": "Copyright (c) 2015-2025, Renzhi Li (aka. Belleve Invis, belleve@typeof.net). Portions Copyright (c) 2016 The Inter Project Authors. Portions Copyright (c) 2014-2021 Adobe Systems Incorporated (http://www.adobe.com/). Portions Copyright (c) 2012 Google Inc.",
+  "shsSourceMap": {
+    "defaultRegion": "SourceHanSans",
+    "region": {
+      "J": "SourceHanSans",
+      "K": "SourceHanSansK",
+      "SC": "SourceHanSansSC",
+      "TC": "SourceHanSansTC",
+      "HC": "SourceHanSansHC",
+      "J-HW": "SourceHanSansHW",
+      "K-HW": "SourceHanSansHWK",
+      "SC-HW": "SourceHanSansHWSC",
+      "TC-HW": "SourceHanSansHWTC",
+      "HC-HW": "SourceHanSansHWHC"
+    },
+    "styleMap": {
+      "SemiBold": "Medium"
+    }
+  },
+  "shangguSource": {
+    "region": "CL",
+    "family": "ShangguSans",
+    "copyright": "© 2022-2026 Shanggu Fonts."
+  },
+  "fontSources": {
+    "shs": {
+      "repo": "adobe-fonts/source-han-sans",
+      "tag": "2.005R",
+      "url": "https://raw.githubusercontent.com/adobe-fonts/source-han-sans/2.005R/OTC/{file}",
+      "sha256": {
+        "SourceHanSans-ExtraLight.ttc": "d837ff73a9e181c114e2cf2b2fb7f94f68b4c3b6e45920f0f2fec2ea0c3c64fb",
+        "SourceHanSans-Light.ttc": "a793e1447d3304253167f3f9793d49d0d27725f1def4695d48f79197c5580855",
+        "SourceHanSans-Regular.ttc": "a6c02f75f3b56f36938bcc662eff728d6808d852db4d65835a47b489f042c5f7",
+        "SourceHanSans-Medium.ttc": "9770038d8da4330d663f9c9c8b01a49f39d0936bb940cfb2b2d73e1c49add249",
+        "SourceHanSans-Bold.ttc": "a5ac8e8f4508e8a1e453946595c804249d37d4ce9919f03b8beee1ca9f951092"
+      }
+    },
+    "iosevka": {
+      "repo": "be5invis/Iosevka",
+      "tag": "v34.9.2",
+      "url": "https://github.com/be5invis/Iosevka/releases/download/v34.9.2/PkgTTF-Iosevka-34.9.2.zip",
+      "archiveSha256": "76620515a293be7f7ea389d2e95c7d88c8ff3bebeb32222a8390867f338ac37a",
+      "sha256": {
+        "Iosevka-ExtraLight.ttf": "3b2308ce811a57a0e82bd22089c132bbdd7eb8185506f6b07a825d722bb85714",
+        "Iosevka-ExtraLightItalic.ttf": "a43febca821a736e0d394c977f54a9c8a000bd871bee8ab5ada109f7858cdf77",
+        "Iosevka-Light.ttf": "fce6cab5c772b76e439e0c6bdc70bf42213bf48c3d758ca966cc0e6b144db287",
+        "Iosevka-LightItalic.ttf": "4a7230d4e24fac1f4c985ecc0fac6694e9e90efab36c40dad6d2d69ddd8adf94",
+        "Iosevka-Regular.ttf": "a5bd5e6d986b8be6a05b42092ac87b81535fe91a0cf02182444c7f6ad73a7a24",
+        "Iosevka-Italic.ttf": "3b186ae9b166c65edcec326ac57d0ab107296b1318764ed59caba3570d254f06",
+        "Iosevka-SemiBold.ttf": "e4ac303bd82bff4669a1581d46fdce379eadb1f52d7e4d2dae5fa47539bcf123",
+        "Iosevka-SemiBoldItalic.ttf": "1471ccc54a4fe3c3dd7a6fb42c4dbc95521089cc4d3c54bd20378bc750de4811",
+        "Iosevka-Bold.ttf": "9f6a3dd596081ef5248fd512ecb101d21ac2a8e2fb58573d9512d3611224be9f",
+        "Iosevka-BoldItalic.ttf": "50b17de83d8a25d7bf00610f0996f8e8235b0b3cfc40cd801b04517203b2fd9b"
+      }
+    },
+    "shanggu": {
+      "repo": "GuiWonder/Shanggu",
+      "tag": "1.028",
+      "url": "https://github.com/GuiWonder/Shanggu/releases/download/1.028/ShangguSansOTFs.7z",
+      "archiveSha256": "0f5492e3367f9176b0f7f38bc80b79d2d7bb0f7d55bfe8fd73dedb20ddd0da1d",
+      "sha256": {
+        "LICENSE.txt": "e564f06d018e7b95bc3594c96a17f1d41865af4038c375e7aa974dd69df38602",
+        "ShangguSans/ShangguSans-ExtraLight.otf": "df7677a41357c6d5d87063f98f7beb9495867981759e03caaf2f7f1f55ef7065",
+        "ShangguSans/ShangguSans-Light.otf": "066795c79f2ae4ff4b5917154a3aa84c31217602838e1022ec09a8599cbcbf7d",
+        "ShangguSans/ShangguSans-Regular.otf": "9b66fa22374aa8a6ed9086bb90cdc622fec76438accd9b9fcb2939aa77cdf9bb",
+        "ShangguSans/ShangguSans-Medium.otf": "8d7e6026bfc52142344747bbfe881307dda023d0fa0d636e417782ca1dccc915",
+        "ShangguSans/ShangguSans-Bold.otf": "2b2ebfaa5adde63bd5cbdca068f9e1b0f03d006a9cb6cc6416cb29cb2695ac94"
+      }
+    }
+  }
+}
