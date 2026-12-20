@@ -8,6 +8,7 @@ import { readFont, writeFont } from "./make/helpers/font-io.mjs";
 import { radii } from "./make/latin/round.mjs";
 import { ensureFile, matches, sourcePath } from "./make/sources.mjs";
 import { registerSubsets } from "./make/subsets.mjs";
+import { releasePlan, stem, upright } from "./tools/release-plan.mjs";
 
 export const build = verda.create();
 const { file, phony } = build.ruleTypes;
@@ -16,6 +17,7 @@ build.setJournal("build/.verda-build-journal");
 build.setSelfTracking();
 
 const config = JSON.parse(await fs.readFile("config.json", "utf8"));
+const members = new Map();
 const modes = [
   ["otf", "release"],
   ["otf-a", "unhinted"],
@@ -49,8 +51,9 @@ function readCollection(file) {
   return collection;
 }
 
+/** Register shared upright East Asian subsets and both slopes of each family. */
 function registerWeight(region, weight) {
-  const rounding = config.styles[weight].rounding;
+  const rounding = config.rounding.weights[weight];
   const { shs, shanggu: cl } = config.fontSources;
   const shanggu = region === cl.region;
   const suffix = (shanggu ? cl : shs).styleMap[weight] ?? weight;
@@ -76,7 +79,7 @@ function registerWeight(region, weight) {
 
   const italic = config.styleOrder.find(s => config.styles[s].uprightStyleMap === weight);
   const styles = {};
-  for (const family of ["Mono", "Gothic", "Ui"]) {
+  for (const family of config.familyOrder) {
     const upright = registerStyle(family, region, weight, east);
     styles[family] = {
       ...upright,
@@ -87,7 +90,7 @@ function registerWeight(region, weight) {
 }
 
 function registerLatin(weight) {
-  const rounding = config.styles[config.styles[weight].uprightStyleMap ?? weight].rounding;
+  const rounding = config.rounding.weights[upright(config, weight)];
   const latinSource = sourceGoal("iosevka", `Iosevka-${weight}.ttf`);
   const latin = file(`build/latin-Iosevka/Iosevka-${weight}.otf`, async (t, out) => {
     const [input] = await t.need(
@@ -103,7 +106,7 @@ function registerLatin(weight) {
     await build.actions.node("make/latin/build.mjs", { main: input.full, o: out.full });
   });
   const choices =
-    weight === "Regular" ? [...new Set([...radii, rounding.latin])] : [rounding.latin];
+    weight === "Regular" ? [...new Set([...radii, rounding.Iosevka])] : [rounding.Iosevka];
   const latinProofs = choices.map(radius =>
     file(
       `build/latin-rounded/${weight === "Regular" ? `R${radius}` : weight}.otf`,
@@ -113,6 +116,7 @@ function registerLatin(weight) {
           de(out.dir),
           fu("config.json"),
           fu("make/latin/round.mjs"),
+          fu("make/rounding/settings.mjs"),
           fu("make/glyph-overrides.mjs"),
           fu("make/rounding/crossings.mjs"),
           fu("make/rounding/resolve-crossings.mjs"),
@@ -124,16 +128,16 @@ function registerLatin(weight) {
       },
     ),
   );
-  const western = latinProofs[choices.indexOf(rounding.latin)];
+  const western = latinProofs[choices.indexOf(rounding.Iosevka)];
 
   return { western, latinSource, latin, latinProofs };
 }
 
 function registerInter(style) {
   const source = sourceGoal("inter", `extras/otf/Inter-${style}.otf`);
-  const spec = config.latinGroups.Inter;
-  const radius = spec.radius[config.styles[style].uprightStyleMap ?? style];
-  const radii = style === "Regular" ? [...new Set([...spec.radii, radius])] : [radius];
+  const radius = config.rounding.weights[upright(config, style)].Inter;
+  const radii =
+    style === "Regular" ? [...new Set([...config.rounding.proofRadii.Inter, radius])] : [radius];
   const proofs = radii.map(r =>
     file(`build/inter/latin/${r === radius ? style : `R-${r}`}.otf`, async (t, out) => {
       const [input] = await t.need(
@@ -153,6 +157,7 @@ function registerInter(style) {
   return { western: proofs[radii.indexOf(radius)], proofs };
 }
 
+/** Assemble layouts before adding large Han and Hangul subsets. */
 function registerStyle(family, region, weight, east, sharedPunct) {
   const spec = config.families[family];
   const flags = {
@@ -190,7 +195,7 @@ function registerStyle(family, region, weight, east, sharedPunct) {
         });
       }),
     );
-  const fast = file(`${output}/SarasaRounded${label}${region}-${weight}.otf`, async (t, out) => {
+  const fast = file(`${output}/${stem(family, region, weight)}.otf`, async (t, out) => {
     const [lgc, as, ws, feMisc, kanji, hangul, fallback] = await t.need(
       western,
       ...punct,
@@ -225,22 +230,26 @@ function registerStyle(family, region, weight, east, sharedPunct) {
     });
   });
   const suffix = `${prefix}${weight}`;
-  const targets = { fast, punct };
+  async function prepare(t, variant, options = {}) {
+    const [input, kanji, hangul] = await t.need(fast, east.kanji, east.hangul);
+    const { publish } = await import("./tools/release.mjs");
+    return publish({
+      input: input.full,
+      kanji: kanji.full,
+      hangul: hangul.full,
+      family,
+      weight: upright(config, weight),
+      variant,
+      ...options,
+    });
+  }
+  const targets = { fast, punct, prepare };
   for (const [key, variant] of [
     ["release", "C"],
     ["unhinted", "A"],
   ]) {
     targets[key] = phony(`otf-${variant.toLowerCase()}-${suffix}`, async t => {
-      const [input, kanji, hangul] = await t.need(fast, east.kanji, east.hangul);
-      const { publish } = await import("./tools/release.mjs");
-      await publish({
-        input: input.full,
-        kanji: kanji.full,
-        hangul: hangul.full,
-        family,
-        weight: config.styles[weight].uprightStyleMap ?? weight,
-        variant,
-      });
+      await prepare(t, variant);
     });
   }
   targets.both = phony(`otf-both-${suffix}`, async t => {
@@ -253,9 +262,10 @@ function registerStyle(family, region, weight, east, sharedPunct) {
         await t.need(targets[key]);
       });
   }
+  members.set(stem(family, region, weight), targets);
   return targets;
 }
-const weights = config.styleOrder.filter(w => config.styles[w].rounding);
+const weights = config.styleOrder.filter(w => config.rounding.weights[w]);
 const latinTargets = new Map(config.styleOrder.map(style => [style, registerLatin(style)]));
 const interTargets = new Map(config.styleOrder.map(style => [style, registerInter(style)]));
 phony("round-inter", async t => {
@@ -331,7 +341,7 @@ for (const [mode, key] of modes) {
     for (const entries of regions.values())
       for (const entry of entries) await buildStyles(t, Object.values(entry.styles), key, "both");
   });
-  for (const family of ["Mono", "Gothic", "Ui"]) {
+  for (const family of config.familyOrder) {
     const name = family === "Mono" ? mode : `${mode}-${family === "Ui" ? "UI" : family}`;
     const byRegion = new Map();
     for (const [region, entries] of regions) {
@@ -355,4 +365,44 @@ for (const [mode, key] of modes) {
       }
   });
 }
+/** Keep large CFF workers sequential and share prerequisites through Verda. */
+const plan = releasePlan(config);
+const releaseGoals = new Map();
+for (const variant of config.release.variants) {
+  releaseGoals.set(
+    variant,
+    phony(`release-${variant.toLowerCase()}`, async t => {
+      const { canonical, publishCollection } = await import("./tools/release.mjs");
+      const jobs = plan.filter(j => j.variant === variant);
+      const formats = new Set(jobs.map(j => j.format));
+      const standalone = formats.has("otf");
+      const compress = standalone || formats.has("family");
+      const pooled = formats.has("style") || formats.has("all");
+      const otfs = new Map(),
+        sources = new Map();
+      for (const id of new Set(jobs.flatMap(j => j.members))) {
+        const targets = members.get(id);
+        if (compress || variant === "C")
+          otfs.set(id, await targets.prepare(t, variant, { standalone, compress }));
+        if (!pooled) continue;
+        if (variant === "C") sources.set(id, canonical(`build/release/hint/${id}.otf`));
+        else {
+          const [input] = await t.need(targets.fast);
+          sources.set(id, input.full);
+        }
+      }
+      for (const job of jobs) {
+        if (job.format === "otf") continue;
+        const inputs = job.format === "family" ? otfs : sources;
+        publishCollection(
+          job,
+          job.members.map(id => inputs.get(id)),
+        );
+      }
+    }),
+  );
+}
+phony("release", async t => {
+  for (const v of config.release.variants) await t.need(releaseGoals.get(v));
+});
 export default build;

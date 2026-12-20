@@ -1,6 +1,43 @@
-# OTF 构建
+# Sarasa Rounded 构建与发布
 
-在仓库根目录执行 `pnpm install --frozen-lockfile`。下表只构建 Mono SC Regular。
+在仓库根目录运行以下命令。开发环境使用 Node.js 26 和 pnpm，C 版还需按下方说明准备 AFDKO。
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm sources:fetch
+pnpm release:plan
+pnpm lint
+pnpm test
+```
+
+## 发布矩阵
+
+`pnpm release:fonts` 在本地生成配置选中的字体，默认输出 418 个文件。只需要一种版本时可运行 `pnpm build release-a` 或 `pnpm build release-c`。这些命令不上传、不安装，也不清理历史输出。
+
+| 每版布局 | 文件数 | 每文件字体数 | A 无 Hint | C 分组 Hint |
+|---|---:|---:|---|---|
+| 独立 OTF | 180 | 1 | `out/OTF-A/` | `out/OTF/` |
+| 同字重和姿态，跨系列及区域 | 10 | 18 | `out/OTC-A/style/` | `out/OTC/style/` |
+| 同系列和区域，含全部字重与姿态 | 18 | 10 | `out/OTC-A/family/` | `out/OTC/family/` |
+| 全部成员 | 1 | 180 | `out/OTC-A/SarasaRounded.otc` | `out/OTC/SarasaRounded.otc` |
+
+同一字体的 A、C 和各包装形式共用内部名称。安装时选一份，避免重名。总集合是兼容性风险最高的选项。先前 180 款 A 版试验在 Windows 上通过 GDI 文件加载和 DirectWrite，GDI 内存加载失败。依赖内存加载的应用建议使用独立字体或小集合。
+
+## 配置与流程
+
+- `config.json` 的 `familyOrder`、`subfamilyOrder`、`styleOrder` 决定成员和顺序。内部键 `Ui` 在文件名中写作 UI。版本来自 `package.json`。
+- `fontSources` 固定来源、版本、文件和校验信息。用 `pnpm sources:check` 检查上游，`pnpm sources:update` 更新。CL 仅用无后缀尚古，其他区域共用思源黑体 Super OTC。
+- `rounding.weights` 按正体字重配置东亚外角、内角、参考笔画宽度及两种西文半径。Regular 使用外角 52、内角 21、Iosevka 36、Inter 42，单位为千分之一 em。斜体通过 `styles.*.uprightStyleMap` 继承。预览取样由 `rounding.proofRadii` 管理。
+- `buildOptions` 控制东亚倾斜角度和竖排原点。`latinGroups` 管理 Iosevka 变体及 Inter 区域替代特性。单个字形例外集中在 `make/glyph-overrides.mjs`。
+- `release.variants` 选择 A、C，`release.formats` 可选 otf、style、family、all。`release.workerHeapMiB` 是单个发布进程的 Node 堆上限。默认每池最多 33,899 项，避免越过本机 OTS 测试中的兼容性边界。
+- `verdafile.mjs` 注册依赖。第一遍合并西文和标点，第二遍依次追加韩文、汉字并检查字形容量。Hint 分类依赖这个顺序。
+- `tools/release-plan.mjs` 生成有序清单。`tools/release.mjs` 管理缓存和输出。`tools/collection/` 负责 CFF 解析、子程序分配和展开校验。旧的 `tools/otc-*.mjs` 用于实验，正式流程不读取试验目录。
+- family 集合复用压缩后的独立 OTF。style 集合保留每个成员的 GID，优先采用一个全局池和两个局部池。候选数不适合三池时改用局部池。all 集合按需要增加局部池。共享布局使用重叠的 CFF 范围，生成后逐字形核对原始程序、私有字典及非 CFF 表。
+- 集合缓存位于 `build/release/collections`，C 版未子程序化的规范编码位于 `build/release/canonical`。每次仅在验证通过后替换缓存。发布前核对版本、来源许可、目标应用和实际产物，避免将历史文件一并分发。
+
+## 单款与局部构建
+
+下表只构建 Mono SC Regular。
 
 | 命令 | 处理 | 输出 |
 |---|---|---|
@@ -30,9 +67,9 @@ uv venv --python 3.13 build/hint/py
 uv pip install --python build/hint/py/Scripts/python.exe afdko==5.0.1 fonttools==4.69.1
 ```
 
-已有此环境时直接构建。也可将 `AFDKO_BIN` 指向包含 Python、otfautohint 和 tx 的虚拟环境可执行文件目录。找不到本地 Python 时从 PATH 查找。默认 Hint 并发数为 8，可用 `$env:HINT_JOBS = "1"` 改为单进程。
+已有此环境时直接构建。也可将 `AFDKO_BIN` 指向包含 Python、otfautohint 和 tx 的虚拟环境可执行文件目录。找不到本地 Python 时从 PATH 查找。默认并发数由 `hint.jobs` 设为 8，可用 `$env:HINT_JOBS = "1"` 改为单进程。
 
-六组 Hint 参数见 `make/hint-profiles.mjs`。斜体复用同字重正体参数，各区域共用按字重测量的东亚参数。制表符号、方块与指定 Powerline 字形跳过 Hint。Hint 改变轮廓时回退该字形并移除其 Hint，压缩后再次校验轮廓、字宽、分组和 Hint。
+六组 Hint 参数在 `config.json` 的 `hint.weights`、`hint.zones` 和 `hint.protectedRanges` 中配置。斜体复用同字重正体参数，各区域共用按字重测量的东亚参数。制表符号、方块与指定 Powerline 字形跳过 Hint。Hint 改变轮廓时回退该字形并移除其 Hint，压缩后再次校验轮廓、字宽、分组和 Hint。
 
 ## 增量缓存
 

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 
 import { Ot, Sigma } from "ot-builder";
 
@@ -19,10 +20,12 @@ export function interAlternates(font, as, ws) {
 }
 
 export function addInterAlternates(font, forms) {
-  const tag = "ss09";
+  const tag = JSON.parse(fs.readFileSync(new URL("../../config.json", import.meta.url))).latinGroups
+    .Inter.regionalAlternates;
+  assert(/^ss(0[1-9]|1[0-9]|20)$/.test(tag), "Invalid Inter stylistic set");
   assert(
     !font.gsub.features.some(f => f.tag === tag),
-    "Inter now has ss09. Review the regional override tag.",
+    `Inter now has ${tag}. Review the regional override tag.`,
   );
   const lookup = new Ot.Gsub.Single();
   const split = [];

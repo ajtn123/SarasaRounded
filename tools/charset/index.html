@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>更纱圆体 · 字形册</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="faces.js"></script>
+  <script defer src="browse.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><b>纱</b><h1>更纱圆体<span>字形册</span></h1></div>
+    <div class="identity">SARASA ROUNDED MONO <i>/</i> <strong id="face"></strong></div>
+  </header>
+  <main>
+    <section class="toolbar" aria-label="字体与查询">
+      <label>区域<select id="region">
+        <option value="SC">SC · 简体中文</option>
+        <option value="TC">TC · 台湾繁体</option>
+        <option value="HC">HC · 香港繁体</option>
+        <option value="J">J · 日本語</option>
+        <option value="K">K · 한국어</option>
+        <option value="CL">CL · 尚古</option>
+      </select></label>
+      <label>字重<select id="weight">
+        <option>ExtraLight</option><option>Light</option><option selected>Regular</option><option>SemiBold</option><option>Bold</option>
+      </select></label>
+      <label>样式<select id="slant"><option value="0">正体</option><option value="1">斜体</option></select></label>
+      <label class="search">查找字符、码位或字形编号
+        <input id="query" type="search" placeholder="输入 山出雪、U+4E00 或 GID 123" autocomplete="off" spellcheck="false">
+      </label>
+    </section>
+    <div class="tabs" id="tabs">
+      <button data-view="codes" aria-pressed="true">字符 <span></span></button>
+      <button data-view="variants">异体序列 <span></span></button>
+      <button data-view="unencoded">未编码 <span></span></button>
+      <button data-view="glyphs">全部字形 <span></span></button>
+    </div>
+    <div class="layout">
+      <section class="catalog">
+        <div class="tools">
+          <select id="block" aria-label="字符范围"></select>
+          <span id="count" role="status">正在读取字体…</span>
+          <label class="size">字号 <input id="size" type="range" min="24" max="96" step="4" value="44"><output id="px">44</output></label>
+        </div>
+        <div class="paging">
+          <button id="prev" aria-label="上一页">← 上一页</button>
+          <label>第 <input id="page" type="number" min="1" value="1" aria-label="跳转页码"> / <span id="pages">1</span> 页</label>
+          <button id="next" aria-label="下一页">下一页 →</button>
+        </div>
+        <div id="grid" aria-label="字形列表"></div>
+        <p id="empty" hidden></p>
+        <div class="bottom"><button id="back">↑ 返回顶部</button><button id="more">下一页 →</button></div>
+      </section>
+      <aside>
+        <div class="caption">字形详情 <span id="position"></span></div>
+        <div class="proof"><span id="large" class="sample"></span></div>
+        <dl>
+          <dt>Unicode</dt><dd id="code">—</dd>
+          <dt>字形编号</dt><dd id="gid">—</dd>
+          <dt>字符范围</dt><dd id="group">—</dd>
+        </dl>
+        <div class="actions"><button id="copy" disabled>复制字符</button><button id="copyId" disabled>复制码位</button></div>
+        <div id="notice" role="status"></div>
+        <p class="tip">点击字形放大，使用 ← → 逐个查看。可输入多个字符，或用 U+4E00-4EFF 查询范围。</p>
+        <p class="tip">未编码字形可按 GID 查看。空格等无轮廓字符会显示为空白。字形总数不含缺字符号 GID 0。</p>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

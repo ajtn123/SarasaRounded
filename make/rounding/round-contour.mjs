@@ -10,6 +10,7 @@ import {
   sub,
   trim,
 } from "./geometry.mjs";
+import { settings } from "./settings.mjs";
 
 const move = (p, v, k) => ({ x: p.x + k * v.x, y: p.y + k * v.y });
 
@@ -248,12 +249,23 @@ function consume(cuts, metrics, i, step, distance) {
   }
 }
 
+/**
+ * Fit tangent arcs to one closed CFF contour. Distances are in font units.
+ * @param {Array<{x:number,y:number,kind:number}>} points
+ * @param {number} [outer] Convex corner radius.
+ * @param {number} [inner] Concave corner radius.
+ * @param {boolean} [slanted] Enable angled stroke caps.
+ * @param {boolean} [removeFeet] Flatten paired baseline projections.
+ * @param {Function} [protect] Return true for points that must stay unchanged.
+ * @param {number} [scale] Stroke weight relative to Regular.
+ * @param {Function} [report] Optional per-corner audit callback.
+ */
 export function roundContour(
   points,
-  outer = 52,
-  inner = 21,
-  slanted = true,
-  removeFeet = true,
+  outer = settings.weights.Regular.outer,
+  inner = settings.weights.Regular.inner,
+  slanted = settings.roundSlantedCaps,
+  removeFeet = settings.removeFeet,
   protect,
   scale = 1,
   report,

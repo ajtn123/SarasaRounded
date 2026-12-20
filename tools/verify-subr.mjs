@@ -11,6 +11,12 @@ const load = file => FontIo.readSfntOtf(fs.readFileSync(file));
 const order = f => f.glyphs.decideOrder();
 const cffTag = "CFF ";
 
+/**
+ * Compare the decoded CFF programs before and after changing their encoding.
+ * Width operands may use different defaults when decoded advances match.
+ * @param {string} out Original OTF
+ * @param {string} target Canonicalized or subroutinized OTF
+ */
 export async function checkSubr(out, target) {
   const before = load(out).tables;
   const after = load(target).tables;
@@ -18,8 +24,12 @@ export async function checkSubr(out, target) {
   for (const [tag, data] of before) {
     if (tag === cffTag) continue;
     const actual = after.get(tag);
-    if (tag === "head") data.copy(actual, 8, 8, 12); // checkSumAdjustment
-    assert(data.equals(actual), tag);
+    assert(actual, `Missing table ${tag}`);
+    if (tag === "head") {
+      // The SFNT checkSumAdjustment changes with the CFF bytes.
+      assert(data.subarray(0, 8).equals(actual.subarray(0, 8)), tag);
+      assert(data.subarray(12).equals(actual.subarray(12)), tag);
+    } else assert(data.equals(actual), tag);
   }
   const left = await readFont(out);
   const right = await readFont(target);

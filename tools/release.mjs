@@ -3,12 +3,20 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
+const config = JSON.parse(fs.readFileSync("config.json", "utf8"));
+const heap = `--max-old-space-size=${config.release.workerHeapMiB}`;
 const digest = data => createHash("sha256").update(data).digest("hex");
 const hashFile = file => digest(fs.readFileSync(file));
 const matches = (file, hash) => fs.existsSync(file) && hashFile(file) === hash;
 
 // Retain only the latest successful build per font and stage. Interrupted
 // writes or modified cache files are misses, never valid release candidates.
+/** Produce an artifact in a temporary directory and cache only a successful result.
+ * @param {string} file Cache destination.
+ * @param {unknown[]} inputs Ordered recipe dependencies.
+ * @param {(target:string,dir:string)=>void} produce Synchronous build and verification.
+ * @returns {string} SHA-256 of the verified artifact.
+ */
 export function cached(file, inputs, produce) {
   const key = digest(JSON.stringify(inputs));
   const stamp = `${file}.json`;
@@ -61,24 +69,34 @@ function afdko() {
 function worker(action, params, env = process.env) {
   execFileSync(
     process.execPath,
-    [
-      "--expose-gc",
-      "--max-old-space-size=8192",
-      "tools/release-worker.mjs",
-      action,
-      JSON.stringify(params),
-    ],
+    ["--expose-gc", heap, "tools/release-worker.mjs", action, JSON.stringify(params)],
     { stdio: "inherit", env },
   );
 }
 
-export function publish({ input, family, weight, variant, kanji, hangul }) {
+/**
+ * Run the stages required by a release. Pool-only C builds stop after hinting.
+ * @param {{input:string, family:string, weight:string, variant:"A"|"C", kanji:string, hangul:string, standalone?:boolean, compress?:boolean}} options
+ * @returns {string} Path to the last verified cache entry.
+ */
+export function publish({
+  input,
+  family,
+  weight,
+  variant,
+  kanji,
+  hangul,
+  standalone = true,
+  compress = true,
+}) {
   const name = path.basename(input);
   const root = "build/release";
   const common = [
     "pnpm-lock.yaml",
     "make/helpers/font-io.mjs",
     "tools/release-worker.mjs",
+    "tools/font-hint.mjs",
+    "tools/collection/cff.mjs",
     "tools/release.mjs",
   ].map(hashFile);
   let hash = hashFile(input);
@@ -93,10 +111,10 @@ export function publish({ input, family, weight, variant, kanji, hangul }) {
         family,
         weight,
         versions,
+        { ...config.hint, jobs: undefined },
         hashFile(kanji),
         hashFile(hangul),
         hashFile("make/hint-profiles.mjs"),
-        hashFile("tools/font-hint.mjs"),
       ],
       (out, dir) => {
         worker("hint", { base: input, family, weight, variant, kanji, hangul, out, dir }, env);
@@ -104,19 +122,24 @@ export function publish({ input, family, weight, variant, kanji, hangul }) {
     );
     input = hinted;
   }
+  if (!compress) return input;
   const script = "make/pass2/subroutinize.mjs";
   const compressed = path.join(root, variant, name);
   const outputHash = cached(
     compressed,
     [...common, hash, hashFile(script), hashFile("tools/verify-subr.mjs")],
     target => {
-      execFileSync(process.execPath, ["--max-old-space-size=12288", script, input, target], {
+      execFileSync(process.execPath, [heap, script, input, target], {
         stdio: "inherit",
       });
       worker("verify", { input, target });
     },
   );
   const out = path.join(variant === "C" ? "out/OTF" : "out/OTF-A", name);
+  if (standalone) install(compressed, out, outputHash);
+  return compressed;
+}
+function install(compressed, out, outputHash) {
   if (!matches(out, outputHash)) {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const temp = `${out}.${process.pid}.tmp`;
@@ -124,4 +147,52 @@ export function publish({ input, family, weight, variant, kanji, hangul }) {
     fs.renameSync(temp, out);
     console.log("[publish]", out);
   }
+}
+/** Canonicalize each hinted face once for all overlapping collections. */
+export function canonical(input) {
+  const file = path.join("build/release/canonical", path.basename(input));
+  cached(
+    file,
+    [
+      hashFile(input),
+      ...[
+        "pnpm-lock.yaml",
+        "tools/release-worker.mjs",
+        "tools/verify-subr.mjs",
+        "tools/font-hint.mjs",
+        "tools/collection/cff.mjs",
+        "make/helpers/font-io.mjs",
+      ].map(hashFile),
+    ],
+    target => worker("canonical", { input, target }),
+  );
+  return file;
+}
+
+/** Cache the exact member order as well as input contents and the packing recipe. */
+export function publishCollection(job, files) {
+  const file = path.join("build/release/collections", job.file);
+  const limit = config.release.poolLimit;
+  const scripts = [
+    "pnpm-lock.yaml",
+    "tools/release.mjs",
+    "tools/collection-worker.mjs",
+    "tools/collection/pools.mjs",
+    "tools/collection/verify.mjs",
+    "tools/collection/cff.mjs",
+  ];
+  const hash = cached(
+    file,
+    [job, limit, ...scripts.map(hashFile), ...files.map(hashFile)],
+    (target, dir) => {
+      const manifest = path.join(dir, "members.json");
+      fs.writeFileSync(manifest, JSON.stringify({ files, format: job.format, target, limit }));
+      execFileSync(
+        process.execPath,
+        ["--expose-gc", heap, "tools/collection-worker.mjs", manifest],
+        { stdio: "inherit" },
+      );
+    },
+  );
+  install(file, path.join("out", job.file), hash);
 }

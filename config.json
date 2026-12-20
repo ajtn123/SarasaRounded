@@ -1,109 +1,16 @@
 {
-  "buildOptions": {},
-  "familyOrder": ["Gothic", "Ui", "Mono", "MonoSlab", "Term", "TermSlab", "Fixed", "FixedSlab"],
-  "families": {
-    "Gothic": {
-      "isGothic": true,
-      "latinGroup": "Inter",
-      "naming": {
-        "en_US": "Sarasa Rounded Gothic",
-        "zh_CN": "更纱圆体",
-        "zh_TW": "更紗圓體",
-        "zh_HK": "更紗圓體",
-        "ja_JP": "更紗丸ゴシック",
-        "ko_KR": "Sarasa Rounded Gothic"
-      }
-    },
-    "Ui": {
-      "isPWID": true,
-      "isTNUM": true,
-      "latinGroup": "Inter",
-      "naming": {
-        "en_US": "Sarasa Rounded UI",
-        "zh_CN": "更纱圆体 UI",
-        "zh_TW": "更紗圓體 UI",
-        "zh_HK": "更紗圓體 UI",
-        "ja_JP": "更紗丸ゴシック UI",
-        "ko_KR": "Sarasa Rounded UI"
-      }
-    },
-    "Mono": {
-      "isMono": true,
-      "latinGroup": "Iosevka",
-      "naming": {
-        "en_US": "Sarasa Rounded Mono",
-        "zh_CN": "等距更纱圆体",
-        "zh_TW": "等距更紗圓體",
-        "zh_HK": "等距更紗圓體",
-        "ja_JP": "更紗等幅丸ゴシック",
-        "ko_KR": "Sarasa Rounded Mono"
-      }
-    },
-    "Term": {
-      "isMono": true,
-      "isTerm": true,
-      "latinGroup": "IosevkaNTerm",
-      "naming": {
-        "en_US": "Sarasa Term",
-        "zh_CN": "Sarasa Term",
-        "zh_TW": "Sarasa Term",
-        "zh_HK": "Sarasa Term",
-        "ja_JP": "Sarasa Term",
-        "ko_KR": "Sarasa Term"
-      }
-    },
-    "Fixed": {
-      "isMono": true,
-      "isTerm": true,
-      "latinGroup": "IosevkaNFixed",
-      "naming": {
-        "en_US": "Sarasa Fixed",
-        "zh_CN": "Sarasa Fixed",
-        "zh_TW": "Sarasa Fixed",
-        "zh_HK": "Sarasa Fixed",
-        "ja_JP": "Sarasa Fixed",
-        "ko_KR": "Sarasa Fixed"
-      }
-    },
-    "MonoSlab": {
-      "isMono": true,
-      "latinGroup": "IosevkaNSlab",
-      "naming": {
-        "en_US": "Sarasa Mono Slab",
-        "zh_CN": "等距更纱黑体 Slab",
-        "zh_TW": "等距更紗黑體 Slab",
-        "zh_HK": "等距更紗黑體 Slab",
-        "ja_JP": "更紗等幅ゴシック Slab",
-        "ko_KR": "사라사 고정 폭고딕 Slab"
-      }
-    },
-    "TermSlab": {
-      "isMono": true,
-      "latinGroup": "IosevkaNTermSlab",
-      "isTerm": true,
-      "naming": {
-        "en_US": "Sarasa Term Slab",
-        "zh_CN": "Sarasa Term Slab",
-        "zh_TW": "Sarasa Term Slab",
-        "zh_HK": "Sarasa Term Slab",
-        "ja_JP": "Sarasa Term Slab",
-        "ko_KR": "Sarasa Term Slab"
-      }
-    },
-    "FixedSlab": {
-      "isMono": true,
-      "latinGroup": "IosevkaNFixedSlab",
-      "isTerm": true,
-      "naming": {
-        "en_US": "Sarasa Fixed Slab",
-        "zh_CN": "Sarasa Fixed Slab",
-        "zh_TW": "Sarasa Fixed Slab",
-        "zh_HK": "Sarasa Fixed Slab",
-        "ja_JP": "Sarasa Fixed Slab",
-        "ko_KR": "Sarasa Fixed Slab"
-      }
-    }
+  "buildOptions": {
+    "eastAsianSlantDegrees": 9.4,
+    "verticalOriginEm": 0.88
   },
+  "release": {
+    "variants": ["A", "C"],
+    "formats": ["otf", "style", "family", "all"],
+    "poolLimit": 33899,
+    "workerHeapMiB": 12288
+  },
+  "familyOrder": ["Gothic", "Ui", "Mono"],
+  "subfamilyOrder": ["SC", "TC", "HC", "J", "K", "CL"],
   "styleOrder": [
     "ExtraLight",
     "ExtraLightItalic",
@@ -116,17 +23,259 @@
     "Bold",
     "BoldItalic"
   ],
-  "latinGroups": {
-    "Inter": {
-      "radii": [18, 30, 42, 54],
-      "radius": {
-        "ExtraLight": 22,
-        "Light": 32,
-        "Regular": 42,
-        "SemiBold": 51,
-        "Bold": 59
+  "styles": {
+    "ExtraLight": {
+      "name": "ExtraLight"
+    },
+    "ExtraLightItalic": {
+      "name": "ExtraLight Italic",
+      "uprightStyleMap": "ExtraLight"
+    },
+    "Light": {
+      "name": "Light"
+    },
+    "LightItalic": {
+      "name": "Light Italic",
+      "uprightStyleMap": "Light"
+    },
+    "Regular": {
+      "name": "Regular"
+    },
+    "Italic": {
+      "name": "Italic",
+      "uprightStyleMap": "Regular"
+    },
+    "SemiBold": {
+      "name": "SemiBold"
+    },
+    "SemiBoldItalic": {
+      "name": "SemiBold Italic",
+      "uprightStyleMap": "SemiBold"
+    },
+    "Bold": {
+      "name": "Bold"
+    },
+    "BoldItalic": {
+      "name": "Bold Italic",
+      "uprightStyleMap": "Bold"
+    }
+  },
+  "rounding": {
+    "weights": {
+      "ExtraLight": {
+        "outer": 25,
+        "inner": 10,
+        "stem": 33,
+        "Iosevka": 19,
+        "Inter": 22
+      },
+      "Light": {
+        "outer": 38,
+        "inner": 15,
+        "stem": 53,
+        "Iosevka": 28,
+        "Inter": 32
+      },
+      "Regular": {
+        "outer": 52,
+        "inner": 21,
+        "stem": 82,
+        "Iosevka": 36,
+        "Inter": 42
+      },
+      "SemiBold": {
+        "outer": 61,
+        "inner": 24,
+        "stem": 104,
+        "Iosevka": 46,
+        "Inter": 51
+      },
+      "Bold": {
+        "outer": 72,
+        "inner": 29,
+        "stem": 131,
+        "Iosevka": 51,
+        "Inter": 59
       }
     },
+    "proofRadii": {
+      "Iosevka": [12, 24, 36, 52],
+      "Inter": [18, 30, 42, 54]
+    },
+    "latinInnerRatio": 0.4,
+    "removeFeet": true,
+    "separateDots": true,
+    "roundSlantedCaps": true
+  },
+  "hint": {
+    "jobs": 8,
+    "protectedRanges": [[9472, 9631], [57520, 57559]],
+    "zones": {
+      "mono": [-8, 0, 520, 528, 735, 743],
+      "eastAsian": [-250, -250, 1100, 1100],
+      "symbols": [-1100, -1100, 1900, 1900]
+    },
+    "weights": {
+      "ExtraLight": {
+        "mono": {
+          "stdHW": 37,
+          "stdVW": 40
+        },
+        "inter": {
+          "zones": [-9, 0, 546, 555, 728, 737],
+          "stdHW": 41,
+          "stdVW": 45
+        },
+        "han": {
+          "stemSnapH": [29],
+          "stemSnapV": [29]
+        },
+        "kana": {
+          "stemSnapH": [30],
+          "stemSnapV": [30]
+        },
+        "hangul": {
+          "stemSnapH": [30],
+          "stemSnapV": [33]
+        },
+        "symbols": {
+          "stemSnapH": [14, 30],
+          "stemSnapV": [30, 41],
+          "stdHW": 30,
+          "stdVW": 30
+        }
+      },
+      "Light": {
+        "mono": {
+          "stdHW": 56,
+          "stdVW": 61
+        },
+        "inter": {
+          "zones": [-10, 0, 546, 556, 728, 738],
+          "stdHW": 60,
+          "stdVW": 68
+        },
+        "han": {
+          "stemSnapH": [41, 68],
+          "stemSnapV": [39, 65]
+        },
+        "kana": {
+          "stemSnapH": [48],
+          "stemSnapV": [48]
+        },
+        "hangul": {
+          "stemSnapH": [45],
+          "stemSnapV": [47]
+        },
+        "symbols": {
+          "stemSnapH": [14, 40],
+          "stemSnapV": [16, 42],
+          "stdHW": 40,
+          "stdVW": 42
+        }
+      },
+      "Regular": {
+        "mono": {
+          "stdHW": 70,
+          "stdVW": 78
+        },
+        "inter": {
+          "zones": [-12, 0, 546, 558, 728, 739],
+          "stdHW": 78,
+          "stdVW": 90
+        },
+        "han": {
+          "stemSnapH": [58, 65, 84],
+          "stemSnapV": [63, 73, 89]
+        },
+        "kana": {
+          "stemSnapH": [72],
+          "stemSnapV": [74]
+        },
+        "hangul": {
+          "stemSnapH": [39, 50, 65],
+          "stemSnapV": [49, 60, 75],
+          "stdHW": 65,
+          "stdVW": 75
+        },
+        "symbols": {
+          "stemSnapH": [32, 40, 66],
+          "stemSnapV": [32, 43, 69],
+          "stdHW": 66,
+          "stdVW": 69
+        }
+      },
+      "SemiBold": {
+        "mono": {
+          "stdHW": 88,
+          "stdVW": 100
+        },
+        "inter": {
+          "zones": [-12, 0, 546, 558, 728, 741],
+          "stdHW": 107,
+          "stdVW": 129
+        },
+        "han": {
+          "stemSnapH": [46, 72, 98],
+          "stemSnapV": [53, 79, 105],
+          "stdHW": 72,
+          "stdVW": 79
+        },
+        "kana": {
+          "stemSnapH": [53, 64, 90],
+          "stemSnapV": [53, 95],
+          "stdHW": 90,
+          "stdVW": 95
+        },
+        "hangul": {
+          "stemSnapH": [75, 83, 101],
+          "stemSnapV": [95, 106, 121]
+        },
+        "symbols": {
+          "stemSnapH": [33, 48, 75],
+          "stemSnapV": [33, 47, 76],
+          "stdHW": 75,
+          "stdVW": 76
+        }
+      },
+      "Bold": {
+        "mono": {
+          "stdHW": 96,
+          "stdVW": 111
+        },
+        "inter": {
+          "zones": [-12, 0, 546, 558, 728, 741],
+          "stdHW": 122,
+          "stdVW": 148
+        },
+        "han": {
+          "stemSnapH": [69, 95, 121],
+          "stemSnapV": [78, 104, 130],
+          "stdHW": 95,
+          "stdVW": 104
+        },
+        "kana": {
+          "stemSnapH": [62, 94, 119],
+          "stemSnapV": [62, 102, 125],
+          "stdHW": 119,
+          "stdVW": 125
+        },
+        "hangul": {
+          "stemSnapH": [96, 107, 122],
+          "stemSnapV": [99, 125, 151],
+          "stdHW": 96,
+          "stdVW": 125
+        },
+        "symbols": {
+          "stemSnapH": [37, 91, 117],
+          "stemSnapV": [37, 91, 117],
+          "stdHW": 91,
+          "stdVW": 91
+        }
+      }
+    }
+  },
+  "latinGroups": {
     "Iosevka": {
       "variants": [
         "VLAA",
@@ -167,83 +316,59 @@
         "cv06",
         "cv61"
       ]
+    },
+    "Inter": {
+      "regionalAlternates": "ss09"
     }
   },
-  "styles": {
-    "ExtraLight": {
-      "name": "ExtraLight",
-      "rounding": {
-        "outer": 25,
-        "inner": 10,
-        "latin": 19,
-        "stem": 33
+  "families": {
+    "Gothic": {
+      "isGothic": true,
+      "latinGroup": "Inter",
+      "naming": {
+        "en_US": "Sarasa Rounded Gothic",
+        "zh_CN": "更纱圆体",
+        "zh_TW": "更紗圓體",
+        "zh_HK": "更紗圓體",
+        "ja_JP": "更紗丸ゴシック",
+        "ko_KR": "Sarasa Rounded Gothic"
       }
     },
-    "ExtraLightItalic": {
-      "name": "ExtraLight Italic",
-      "uprightStyleMap": "ExtraLight"
-    },
-    "Light": {
-      "name": "Light",
-      "rounding": {
-        "outer": 38,
-        "inner": 15,
-        "latin": 28,
-        "stem": 53
+    "Ui": {
+      "isPWID": true,
+      "isTNUM": true,
+      "latinGroup": "Inter",
+      "naming": {
+        "en_US": "Sarasa Rounded UI",
+        "zh_CN": "更纱圆体 UI",
+        "zh_TW": "更紗圓體 UI",
+        "zh_HK": "更紗圓體 UI",
+        "ja_JP": "更紗丸ゴシック UI",
+        "ko_KR": "Sarasa Rounded UI"
       }
     },
-    "LightItalic": {
-      "name": "Light Italic",
-      "uprightStyleMap": "Light"
-    },
-    "Regular": {
-      "name": "Regular",
-      "rounding": {
-        "outer": 52,
-        "inner": 21,
-        "latin": 36,
-        "stem": 82
+    "Mono": {
+      "isMono": true,
+      "latinGroup": "Iosevka",
+      "naming": {
+        "en_US": "Sarasa Rounded Mono",
+        "zh_CN": "等距更纱圆体",
+        "zh_TW": "等距更紗圓體",
+        "zh_HK": "等距更紗圓體",
+        "ja_JP": "更紗等幅丸ゴシック",
+        "ko_KR": "Sarasa Rounded Mono"
       }
-    },
-    "Italic": {
-      "name": "Italic",
-      "uprightStyleMap": "Regular"
-    },
-    "SemiBold": {
-      "name": "SemiBold",
-      "rounding": {
-        "outer": 61,
-        "inner": 24,
-        "latin": 46,
-        "stem": 104
-      }
-    },
-    "SemiBoldItalic": {
-      "name": "SemiBold Italic",
-      "uprightStyleMap": "SemiBold"
-    },
-    "Bold": {
-      "name": "Bold",
-      "rounding": {
-        "outer": 72,
-        "inner": 29,
-        "latin": 51,
-        "stem": 131
-      }
-    },
-    "BoldItalic": {
-      "name": "Bold Italic",
-      "uprightStyleMap": "Bold"
     }
   },
-  "subfamilyOrder": ["SC", "TC", "HC", "J", "K", "CL"],
+  "nameTupleSelector": {
+    "SC": ["en_US", "zh_CN"],
+    "TC": ["en_US", "zh_TW"],
+    "HC": ["en_US", "zh_HK"],
+    "J": ["en_US", "ja_JP"],
+    "K": ["en_US", "ko_KR"],
+    "CL": ["en_US", "zh_TW"]
+  },
   "os2encodings": {
-    "J": {
-      "gbk": false,
-      "big5": false,
-      "jis": true,
-      "korean": false
-    },
     "SC": {
       "gbk": true,
       "big5": false,
@@ -262,10 +387,10 @@
       "jis": false,
       "korean": false
     },
-    "CL": {
+    "J": {
       "gbk": false,
-      "big5": true,
-      "jis": false,
+      "big5": false,
+      "jis": true,
       "korean": false
     },
     "K": {
@@ -273,15 +398,13 @@
       "big5": false,
       "jis": false,
       "korean": true
+    },
+    "CL": {
+      "gbk": false,
+      "big5": true,
+      "jis": false,
+      "korean": false
     }
-  },
-  "nameTupleSelector": {
-    "J": ["en_US", "ja_JP"],
-    "K": ["en_US", "ko_KR"],
-    "SC": ["en_US", "zh_CN"],
-    "TC": ["en_US", "zh_TW"],
-    "HC": ["en_US", "zh_HK"],
-    "CL": ["en_US", "zh_TW"]
   },
   "fontSources": {
     "shs": {
@@ -309,25 +432,6 @@
       },
       "styleMap": {
         "SemiBold": "Medium"
-      }
-    },
-    "iosevka": {
-      "repo": "be5invis/Iosevka",
-      "copyright": "Copyright (c) 2015-2026, Renzhi Li (aka. Belleve Invis, belleve@typeof.net).",
-      "tag": "v34.9.2",
-      "url": "https://github.com/be5invis/Iosevka/releases/download/v34.9.2/PkgTTF-Iosevka-34.9.2.zip",
-      "archiveSha256": "76620515a293be7f7ea389d2e95c7d88c8ff3bebeb32222a8390867f338ac37a",
-      "sha256": {
-        "Iosevka-ExtraLight.ttf": "3b2308ce811a57a0e82bd22089c132bbdd7eb8185506f6b07a825d722bb85714",
-        "Iosevka-ExtraLightItalic.ttf": "a43febca821a736e0d394c977f54a9c8a000bd871bee8ab5ada109f7858cdf77",
-        "Iosevka-Light.ttf": "fce6cab5c772b76e439e0c6bdc70bf42213bf48c3d758ca966cc0e6b144db287",
-        "Iosevka-LightItalic.ttf": "4a7230d4e24fac1f4c985ecc0fac6694e9e90efab36c40dad6d2d69ddd8adf94",
-        "Iosevka-Regular.ttf": "a5bd5e6d986b8be6a05b42092ac87b81535fe91a0cf02182444c7f6ad73a7a24",
-        "Iosevka-Italic.ttf": "3b186ae9b166c65edcec326ac57d0ab107296b1318764ed59caba3570d254f06",
-        "Iosevka-SemiBold.ttf": "e4ac303bd82bff4669a1581d46fdce379eadb1f52d7e4d2dae5fa47539bcf123",
-        "Iosevka-SemiBoldItalic.ttf": "1471ccc54a4fe3c3dd7a6fb42c4dbc95521089cc4d3c54bd20378bc750de4811",
-        "Iosevka-Bold.ttf": "9f6a3dd596081ef5248fd512ecb101d21ac2a8e2fb58573d9512d3611224be9f",
-        "Iosevka-BoldItalic.ttf": "50b17de83d8a25d7bf00610f0996f8e8235b0b3cfc40cd801b04517203b2fd9b"
       }
     },
     "shanggu": {
@@ -368,6 +472,25 @@
         "extras/otf/Inter-SemiBoldItalic.otf": "a350102650a86612efa66e0291315dba24be43e1f3716359c17d365376bea11e",
         "extras/otf/Inter-Bold.otf": "9fc6261e817d0b1b2bf1953d8799bb1c837d11aeebbf83ae352e7b4d6de6425d",
         "extras/otf/Inter-BoldItalic.otf": "84e07cd77951a855c668f71e63af261f42d019dc80e963326b4c560b1fca8dcd"
+      }
+    },
+    "iosevka": {
+      "repo": "be5invis/Iosevka",
+      "copyright": "Copyright (c) 2015-2026, Renzhi Li (aka. Belleve Invis, belleve@typeof.net).",
+      "tag": "v34.9.2",
+      "url": "https://github.com/be5invis/Iosevka/releases/download/v34.9.2/PkgTTF-Iosevka-34.9.2.zip",
+      "archiveSha256": "76620515a293be7f7ea389d2e95c7d88c8ff3bebeb32222a8390867f338ac37a",
+      "sha256": {
+        "Iosevka-ExtraLight.ttf": "3b2308ce811a57a0e82bd22089c132bbdd7eb8185506f6b07a825d722bb85714",
+        "Iosevka-ExtraLightItalic.ttf": "a43febca821a736e0d394c977f54a9c8a000bd871bee8ab5ada109f7858cdf77",
+        "Iosevka-Light.ttf": "fce6cab5c772b76e439e0c6bdc70bf42213bf48c3d758ca966cc0e6b144db287",
+        "Iosevka-LightItalic.ttf": "4a7230d4e24fac1f4c985ecc0fac6694e9e90efab36c40dad6d2d69ddd8adf94",
+        "Iosevka-Regular.ttf": "a5bd5e6d986b8be6a05b42092ac87b81535fe91a0cf02182444c7f6ad73a7a24",
+        "Iosevka-Italic.ttf": "3b186ae9b166c65edcec326ac57d0ab107296b1318764ed59caba3570d254f06",
+        "Iosevka-SemiBold.ttf": "e4ac303bd82bff4669a1581d46fdce379eadb1f52d7e4d2dae5fa47539bcf123",
+        "Iosevka-SemiBoldItalic.ttf": "1471ccc54a4fe3c3dd7a6fb42c4dbc95521089cc4d3c54bd20378bc750de4811",
+        "Iosevka-Bold.ttf": "9f6a3dd596081ef5248fd512ecb101d21ac2a8e2fb58573d9512d3611224be9f",
+        "Iosevka-BoldItalic.ttf": "50b17de83d8a25d7bf00610f0996f8e8235b0b3cfc40cd801b04517203b2fd9b"
       }
     }
   }

@@ -126,7 +126,10 @@ for (const style of config.styleOrder) {
       const { sample, codes } = metrics(tables, count);
       assert.equal(codes.size, expected.size, file);
       for (const cp of expected) assert(codes.has(cp), `${file} missing U+${cp.toString(16)}`);
-      assert(labels.get(features(tables, "GSUB").get("ss09")), file);
+      assert(
+        labels.get(features(tables, "GSUB").get(config.latinGroups.Inter.regionalAlternates)),
+        file,
+      );
       const digits = [..."0123456789"].map(c => sample.get(c));
       assert(digits.every(w => w > 0));
       assert.equal(new Set(digits).size === 1, family === "UI", file);

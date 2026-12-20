@@ -4,10 +4,11 @@ import { dropGlyphNames } from "../helpers/drop.mjs";
 import { saveFeatureParams } from "../helpers/feature-params.mjs";
 import { simplifySingleSub } from "../helpers/feature-simplify.mjs";
 import { readFont, writeFont } from "../helpers/font-io.mjs";
-import { italize } from "../helpers/geometry.mjs";
+import { eastAsianSlantDegrees, italize } from "../helpers/geometry.mjs";
 
 import { compactCoordinates } from "./compact.mjs";
 
+/** Append Hangul then Han. The hint classifier relies on this exact order. */
 export default (async function makeFont(argv) {
   const main = await readFont(argv.main);
   const restoreParams = saveFeatureParams(main);
@@ -18,8 +19,8 @@ export default (async function makeFont(argv) {
   addTrivialGdef(hangul);
 
   if (argv.italize) {
-    italize(kanji, 9.4);
-    italize(hangul, 9.4);
+    italize(kanji, eastAsianSlantDegrees);
+    italize(hangul, eastAsianSlantDegrees);
   }
 
   CliProc.mergeFonts(main, hangul, Ot.ListGlyphStoreFactory);

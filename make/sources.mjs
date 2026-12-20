@@ -80,7 +80,7 @@ function validate(file, data, config) {
     for (const region of config.subfamilyOrder) {
       if (region === shanggu.region) continue;
       for (const style of config.styleOrder) {
-        if (!config.styles[style].rounding) continue;
+        if (!config.rounding.weights[style]) continue;
         const suffix = shs.styleMap[style] ?? style;
         const name = `${shs.region[region]}-${suffix}`;
         assert.equal(

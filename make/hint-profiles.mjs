@@ -1,77 +1,71 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 
-// Upright measurements also apply to the corresponding italic. Iosevka widths
-// come from the rounded H, zones from H/x/O/o. Inter uses its CFF private DICT
-// scaled from 2048 to 1000 units. East Asian stem values use the Source Han
-// Sans SC private DICTs for 田, あ, 한 and ， as shared regional references.
-// SemiBold uses Medium for the East Asian sources, as in config.json.
-const metrics = {
-  ExtraLight: {
-    mono: [37, 40],
-    inter: [[-9, 0, 546, 555, 728, 737], 41, 45],
-    han: [[29], [29]],
-    kana: [[30], [30]],
-    hangul: [[30], [33]],
-    symbols: [[14, 30], [30, 41], 30, 30],
-  },
-  Light: {
-    mono: [56, 61],
-    inter: [[-10, 0, 546, 556, 728, 738], 60, 68],
-    han: [
-      [41, 68],
-      [39, 65],
-    ],
-    kana: [[48], [48]],
-    hangul: [[45], [47]],
-    symbols: [[14, 40], [16, 42], 40, 42],
-  },
-  Regular: {
-    mono: [70, 78],
-    inter: [[-12, 0, 546, 558, 728, 739], 78, 90],
-    han: [
-      [58, 65, 84],
-      [63, 73, 89],
-    ],
-    kana: [[72], [74]],
-    hangul: [[39, 50, 65], [49, 60, 75], 65, 75],
-    symbols: [[32, 40, 66], [32, 43, 69], 66, 69],
-  },
-  SemiBold: {
-    mono: [88, 100],
-    inter: [[-12, 0, 546, 558, 728, 741], 107, 129],
-    han: [[46, 72, 98], [53, 79, 105], 72, 79],
-    kana: [[53, 64, 90], [53, 95], 90, 95],
-    hangul: [
-      [75, 83, 101],
-      [95, 106, 121],
-    ],
-    symbols: [[33, 48, 75], [33, 47, 76], 75, 76],
-  },
-  Bold: {
-    mono: [96, 111],
-    inter: [[-12, 0, 546, 558, 728, 741], 122, 148],
-    han: [[69, 95, 121], [78, 104, 130], 95, 104],
-    kana: [[62, 94, 119], [62, 102, 125], 119, 125],
-    hangul: [[96, 107, 122], [99, 125, 151], 96, 125],
-    symbols: [[37, 91, 117], [37, 91, 117], 91, 91],
-  },
-};
+export const { hint } = JSON.parse(
+  fs.readFileSync(new URL("../config.json", import.meta.url), "utf8"),
+);
 
-// Each row is [label, BlueValues, StemSnapH, StemSnapV, StdHW?, StdVW?].
-// The first stem in each list is the default unless explicitly overridden.
+/** The CFF FDSelect indices must match the order returned by profiles(). */
+export const groups = Object.freeze({ latin: 0, han: 1, kana: 2, hangul: 3, symbols: 4, tiles: 5 });
+
+/** Require ordered pairs of alignment zones, expressed in 1000 UPM units. */
+function zones(values, label) {
+  assert(
+    Array.isArray(values) && values.length > 0 && values.length <= 14 && values.length % 2 === 0,
+    label,
+  );
+  assert(
+    values.every((v, i) => Number.isInteger(v) && (!i || v >= values[i - 1])),
+    label,
+  );
+  return values;
+}
+
+/** Supply the first stem width by default, unless a measured standard is given. */
+function profile(label, values, { stemSnapH, stemSnapV, stdHW, stdVW }) {
+  for (const [stems, standard] of [
+    [stemSnapH, stdHW],
+    [stemSnapV, stdVW],
+  ]) {
+    assert(Array.isArray(stems) && stems.length > 0 && stems.length <= 12, label);
+    assert(
+      stems.every((v, i) => Number.isInteger(v) && v > 0 && (!i || v > stems[i - 1])),
+      label,
+    );
+    assert(stems.includes(standard ?? stems[0]), label);
+  }
+  const row = [label, zones(values, label), stemSnapH, stemSnapV];
+  if (stdHW !== undefined || stdVW !== undefined)
+    row.push(stdHW ?? stemSnapH[0], stdVW ?? stemSnapV[0]);
+  return row;
+}
+
+/**
+ * Resolve six CFF hint profiles for one face. Italics share their upright
+ * measurements. Mono uses the rounded Iosevka H/x/O/o and the proportional
+ * faces use Inter at 1000 UPM. East Asian references are SHS SC 田, あ, 한
+ * and ，, with Medium mapped to SemiBold. Tiles stay unhinted for joins.
+ * @param {{head:{unitsPerEm:number}}} font
+ * @param {"Mono"|"Gothic"|"Ui"} family
+ * @param {string} weight Upright weight key from config.hint.weights
+ * @returns {Array} Rows of label, BlueValues, StemSnapH/V and optional StdHW/VW
+ */
 export function profiles(font, family, weight) {
   assert.equal(font.head.unitsPerEm, 1000);
   assert(["Mono", "Gothic", "Ui"].includes(family), family);
-  assert(Object.hasOwn(metrics, weight), weight);
-  const m = metrics[weight];
-  const [zones, h, v] = family === "Mono" ? [[-8, 0, 520, 528, 735, 743], ...m.mono] : m.inter;
-  const inactive = [-250, -250, 1100, 1100];
+  assert(Object.hasOwn(hint.weights, weight), weight);
+  const m = hint.weights[weight];
+  const latin = family === "Mono" ? m.mono : m.inter;
+  const { mono, eastAsian, symbols } = hint.zones;
   return [
-    ["Latin", zones, [h], [v]],
-    ["Han", inactive, ...m.han],
-    ["Kana", inactive, ...m.kana],
-    ["Hangul", inactive, ...m.hangul],
-    ["Symbols", [-1100, -1100, 1900, 1900], ...m.symbols],
+    profile("Latin", family === "Mono" ? mono : latin.zones, {
+      stemSnapH: [latin.stdHW],
+      stemSnapV: [latin.stdVW],
+    }),
+    profile("Han", eastAsian, m.han),
+    profile("Kana", eastAsian, m.kana),
+    profile("Hangul", eastAsian, m.hangul),
+    profile("Symbols", symbols, m.symbols),
     ["Tiles", [], [], []],
   ];
 }

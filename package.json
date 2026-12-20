@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "release:plan": "node tools/release-plan.mjs",
+    "release:fonts": "verda -f verdafile.mjs release",
+    "test": "node --test \"tools/*.test.mjs\"",
     "build": "verda -f verdafile.mjs",
     "sources:fetch": "node tools/font-sources.mjs fetch",
     "sources:check": "node tools/font-sources.mjs check",

@@ -5,7 +5,7 @@ import { gzipSync } from "node:zlib";
 
 import { FontIo } from "ot-builder";
 
-const input = process.argv[2] ?? "build/variants/OTF";
+const input = process.argv[2] ?? "out/OTF";
 const output = process.argv[3] ?? "build/charset";
 const config = JSON.parse(await fs.readFile("config.json", "utf8"));
 await fs.mkdir(path.join(output, "faces"), { recursive: true });

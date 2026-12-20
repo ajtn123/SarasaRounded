@@ -6,28 +6,57 @@ import path from "node:path";
 import { FontIo, Ot } from "ot-builder";
 
 import { readFont } from "../make/helpers/font-io.mjs";
-import { profiles as getProfiles } from "../make/hint-profiles.mjs";
+import { profiles as getProfiles, groups, hint as settings } from "../make/hint-profiles.mjs";
 
 const load = file => FontIo.readSfntOtf(fs.readFileSync(file));
 const order = f => f.glyphs.decideOrder();
 const count = file => load(file).tables.get("maxp").readUInt16BE(4);
 const cffTag = "CFF ";
+/** Install only the generated CFF table over the original layout and metrics. */
 function writeCff(base, file, table) {
   const sfnt = load(base);
   sfnt.tables.set(cffTag, table);
   fs.writeFileSync(file, FontIo.writeSfntOtf(sfnt));
 }
 
+/** Return an FD index for the pass-one glyphs outside the appended Han and Hangul blocks. */
 export function classify(cp) {
-  if ((cp >= 0x2500 && cp <= 0x259f) || (cp >= 0xe0b0 && cp <= 0xe0d7)) return 5;
+  if (settings.protectedRanges.some(([first, last]) => cp >= first && cp <= last))
+    return groups.tiles;
   if (
     (cp >= 0xff61 && cp <= 0xff9f) ||
     /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(String.fromCodePoint(cp))
   )
-    return 2;
-  if (cp < 128 || /[\p{L}\p{M}\p{Nd}]/u.test(String.fromCodePoint(cp))) return 0;
-  return 4;
+    return groups.kana;
+  if (cp < 128 || /[\p{L}\p{M}\p{Nd}]/u.test(String.fromCodePoint(cp))) return groups.latin;
+  return groups.symbols;
 }
+
+/**
+ * Recover the script partition of an unmerged OTF by its append order.
+ * A protected tile keeps its classification even when it has cmap aliases.
+ */
+function standaloneGroups(font, glyphs, kanji, hangul, pass1) {
+  const hanStart = glyphs.length - count(kanji);
+  const hangulStart = hanStart - count(hangul);
+  assert(hangulStart > 0 && hanStart > hangulStart);
+  if (pass1) assert.equal(hangulStart, count(pass1));
+  const aliases = new Map();
+  for (const [cp, g] of font.cmap.unicode.entries())
+    if (aliases.get(g) !== groups.tiles) aliases.set(g, classify(cp));
+  const ids = new Uint8Array(glyphs.length);
+  for (let i = 0; i < hangulStart; i++) ids[i] = aliases.get(glyphs.at(i)) ?? groups.latin;
+  ids.fill(groups.hangul, hangulStart, hanStart);
+  ids.fill(groups.han, hanStart);
+  return ids;
+}
+
+/**
+ * Prepare the C variant and its list of glyph IDs to exclude from hinting.
+ * Collections that reorder glyphs provide fdByGid in their final order.
+ * @param {object} options Stage paths, family and upright weight
+ * @param {ArrayLike<number>} [options.fdByGid] Explicit FD index per merged glyph
+ */
 export async function prepare({
   base,
   family,
@@ -54,33 +83,22 @@ export async function prepare({
         stemSnapV,
         stdHW: stdHW ?? 0,
         stdVW: stdVW ?? 0,
-        languageGroup: i > 0 && i < 5 ? 1 : 0,
+        languageGroup: i >= groups.han && i <= groups.symbols ? 1 : 0,
       });
       return fd;
     },
   );
-  const groups = new Map();
-  for (const [cp, g] of f.cmap.unicode.entries())
-    if (groups.get(g) !== 5) groups.set(g, classify(cp));
   const skip = [],
     sizes = profiles.map(() => 0),
     glyphs = order(f);
-  const hanStart = fdByGid ? 0 : glyphs.length - count(kanji);
-  const hangulStart = fdByGid ? 0 : hanStart - count(hangul);
-  if (fdByGid) assert.equal(fdByGid.length, glyphs.length);
-  else assert(hangulStart > 0 && hanStart > hangulStart);
-  if (pass1) assert.equal(hangulStart, count(pass1));
+  const ids = fdByGid ?? standaloneGroups(f, glyphs, kanji, hangul, pass1);
+  assert.equal(ids.length, glyphs.length);
   for (const [i, g] of glyphs.entries()) {
-    const fd = fdByGid
-      ? fdByGid[i]
-      : i >= hanStart
-        ? 1
-        : i >= hangulStart
-          ? 3
-          : (groups.get(g) ?? 0);
+    const fd = ids[i];
+    assert(Number.isInteger(fd) && fd >= 0 && fd < profiles.length, `Invalid FD at glyph ${i}`);
     cff.fdSelect.set(g, fd);
     sizes[fd]++;
-    if (fd === 5) skip.push(i);
+    if (fd === groups.tiles) skip.push(i);
   }
   console.log(family, sizes);
   fs.writeFileSync(exclude, skip.join(","));
@@ -90,15 +108,22 @@ export async function prepare({
     FontIo.writeFont(f, { glyphStore: { statOs2XAvgCharWidth: false } }).tables.get(cffTag),
   );
 }
+/** Run AFDKO. The experimental B variant uses the original single FD. */
 export function hint({ variant, exclude, grouped, base, raw }) {
   assert(["B", "C"].includes(variant));
-  const args = ["--decimal", "--no-flex", "--no-zones-stems", "-p", process.env.HINT_JOBS ?? "8"];
+  const jobs = Number(process.env.HINT_JOBS ?? settings.jobs);
+  assert(
+    Number.isSafeInteger(jobs) && jobs > 0,
+    "HINT_JOBS or hint.jobs must be a positive integer",
+  );
+  const args = ["--decimal", "--no-flex", "--no-zones-stems", "-p", String(jobs)];
   if (variant === "C" && fs.statSync(exclude).size) args.push("--exclude-glyphs-file", exclude);
   args.push(variant === "C" ? grouped : base, "-o", raw);
   const result = spawnSync("otfautohint", args, { stdio: "inherit" });
   if (result.error) throw result.error;
   assert.equal(result.status, 0);
 }
+/** Compare contour order, point type and coordinates exactly, including off-curve controls. */
 export function sameShape(a, b) {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
@@ -114,6 +139,11 @@ export function sameShape(a, b) {
   return true;
 }
 
+/**
+ * Restore changed outlines from the unhinted face and discard their hints.
+ * Reopen the serialized result to check geometry, advances and protected tiles.
+ * @param {object} options Input paths, output and optional JSON report path
+ */
 export async function verify({ base, raw, exclude, out, variant, family, report }) {
   assert(["B", "C"].includes(variant));
   fs.mkdirSync(path.dirname(out), { recursive: true });

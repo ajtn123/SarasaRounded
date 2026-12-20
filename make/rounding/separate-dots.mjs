@@ -175,8 +175,10 @@ function inset(c, scale) {
   return c.map(p => ({ kind: p.kind, x: x + (p.x - x) * scale, y: y + (p.y - y) * scale }));
 }
 
-// Projected caps can graze the opposite wall in tight counters. Try a small
-// local inset and otherwise let the caller use the untouched source outline.
+/**
+ * Separate touching dots, testing progressively smaller insets against the
+ * surrounding strokes. Return undefined when no safe split was found.
+ */
 export function roundSeparatedDots(contours, stem, round) {
   const dots = [];
   const parts = separateDots(contours, stem, dots);

@@ -30,6 +30,13 @@ export function crossingLimit(source) {
   };
 }
 
+/**
+ * Keep safe contours intact and reduce the radius only on unsafe contours.
+ * Each retry must preserve source contour order and return CFF-quantized points.
+ * @param {Array<Array<object>>} source
+ * @param {Array<Array<object>>} rounded
+ * @param {(contour:object[],factor:number)=>object[]} retry
+ */
 export function resolveCrossings(source, rounded, retry) {
   const total = count(rounded);
   if (!total) return rounded;

@@ -8,8 +8,9 @@ import { saveFeatureParams } from "../helpers/feature-params.mjs";
 import { readFont, writeFont } from "../helpers/font-io.mjs";
 import { quantizeContour, resolveCrossings } from "../rounding/resolve-crossings.mjs";
 import { roundContour } from "../rounding/round-contour.mjs";
+import { latinInner, settings } from "../rounding/settings.mjs";
 
-export const radii = [12, 24, 36, 52];
+export const radii = settings.proofRadii.Iosevka;
 
 function nameProof(font, radius) {
   const family = `Sarasa Rounded Latin R${radius}`;
@@ -30,6 +31,11 @@ function nameProof(font, radius) {
   font.cff.topDict.fullName = `${family} Regular`;
 }
 
+/**
+ * Round Western outlines while preserving connecting strokes across cells.
+ * @param {{main:string, o:string, radius:number, inter?:boolean}} options
+ * @returns {Promise<void>}
+ */
 export default async function roundLatin({ main, o, radius, inter = false }) {
   assert(radius > 0 && radius <= 64);
   const font = await readFont(main);
@@ -40,7 +46,7 @@ export default async function roundLatin({ main, o, radius, inter = false }) {
     CliProc.rebaseFont(font, 1000);
     restore();
   } else prepareLatinGlyphs(font);
-  const inner = Math.round(radius * 0.4);
+  const inner = latinInner(radius);
   const keep = new Set([font.glyphs.decideOrder().at(0)]);
   const letters = new Set();
   for (const [cp, g] of font.cmap.unicode.entries()) {

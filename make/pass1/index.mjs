@@ -8,7 +8,7 @@ import { bakeFeature } from "../helpers/bake-feature.mjs";
 import { dropCharacters, dropFeature } from "../helpers/drop.mjs";
 import { saveFeatureParams } from "../helpers/feature-params.mjs";
 import { readFont, writeFont } from "../helpers/font-io.mjs";
-import { italize } from "../helpers/geometry.mjs";
+import { eastAsianSlantDegrees, italize, verticalOriginEm } from "../helpers/geometry.mjs";
 import { isIdeograph, isKorean, isPua } from "../helpers/unicode-kind.mjs";
 
 import { addInterAlternates, fillMissing, interAlternates } from "./inter.mjs";
@@ -20,6 +20,7 @@ const ENCODINGS = globalConfig.os2encodings;
 const { iosevka, inter, shs, shanggu } = globalConfig.fontSources;
 
 export default pass;
+/** Merge Western and punctuation sources while retaining feature parameters and localized names. */
 async function pass(argv) {
   const main = await readFont(argv.main);
   const restoreParams = saveFeatureParams(main);
@@ -50,9 +51,9 @@ async function pass(argv) {
   const forms = argv.mono ? null : interAlternates(main, as, ws);
 
   if (argv.italize) {
-    italize(as, +9.4);
-    italize(ws, +9.4);
-    italize(feMisc, +9.4);
+    italize(as, eastAsianSlantDegrees);
+    italize(ws, eastAsianSlantDegrees);
+    italize(feMisc, eastAsianSlantDegrees);
   }
 
   CliProc.mergeFonts(main, ws, Ot.ListGlyphStoreFactory);
@@ -107,8 +108,8 @@ function initVhea(main, as) {
   main.vhea = structuredClone(as.vhea);
   for (const g of main.glyphs.decideOrder()) {
     g.vertical = {
-      start: main.head.unitsPerEm * 0.88,
-      end: main.head.unitsPerEm * -0.12,
+      start: main.head.unitsPerEm * verticalOriginEm,
+      end: main.head.unitsPerEm * verticalOriginEm - main.head.unitsPerEm,
     };
   }
 }

@@ -12,6 +12,7 @@ import { prepareEastAsianGlyphs, prepareLatinGlyphs } from "../make/glyph-overri
 import { readFont } from "../make/helpers/font-io.mjs";
 import { flattenFrameFeet } from "../make/rounding/feet.mjs";
 import { roundContour } from "../make/rounding/round-contour.mjs";
+import { latinInner, settings, stemScale } from "../make/rounding/settings.mjs";
 import { sourcePath } from "../make/sources.mjs";
 
 const {
@@ -25,16 +26,12 @@ const {
 });
 assert(!(all && text !== undefined), "Choose --all or --text");
 const config = JSON.parse(fs.readFileSync("config.json", "utf8"));
-const { outer, inner, stem, latin } = config.styles.Regular.rounding;
+const { outer, inner, stem, Iosevka, Inter } = settings.weights.Regular;
 const sources = [
   ["SHS", "build/kanji/SC-Regular.otf"],
   ["Shanggu", "build/kanji/CL-Regular.otf"],
-  ["Iosevka", "build/latin-Iosevka/Iosevka-Regular.otf", latin],
-  [
-    "Inter",
-    sourcePath(config, "inter", "extras/otf/Inter-Regular.otf"),
-    config.latinGroups.Inter.radius.Regular,
-  ],
+  ["Iosevka", "build/latin-Iosevka/Iosevka-Regular.otf", Iosevka],
+  ["Inter", sourcePath(config, "inter", "extras/otf/Inter-Regular.otf"), Inter],
 ];
 const sample =
   "张城張海码碼東十木水大永人中天风家美新国道心的我你这有字体圆角说时和到会对出为要地可开用来我们城市明月光飞雪春花秋实快乐安好爱清江南马汉字结构设计笔画端头转折处曲线ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!?@#$%&";
@@ -71,16 +68,16 @@ async function scan([name, file, radius], write) {
     glyphs++;
     const cp = codes.get(glyph) ?? [];
     const contours = glyph.geometry.contours;
-    const prepared = cjk ? flattenFrameFeet(contours, stem) : contours;
+    const prepared = cjk && settings.removeFeet ? flattenFrameFeet(contours, stem) : contours;
     for (const [index, contour] of prepared.entries()) {
       roundContour(
         contour,
         radius ?? outer,
-        cjk ? inner : Math.round(radius * 0.4),
-        cjk,
-        cjk,
+        cjk ? inner : latinInner(radius),
+        cjk && settings.roundSlantedCaps,
+        cjk && settings.removeFeet,
         undefined,
-        cjk ? stem / 82 : 1,
+        cjk ? stemScale(stem) : 1,
         hit => {
           const { point, radius: target, previous, actual, reason, segments } = hit;
           assert(Object.hasOwn(stats, reason) && target > 0 && Number.isFinite(previous + actual));
