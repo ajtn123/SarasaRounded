@@ -76,7 +76,7 @@ function worker(action, params, env = process.env) {
 
 /**
  * Run the stages required by a release. Pool-only C builds stop after hinting.
- * @param {{input:string, family:string, weight:string, variant:"A"|"C", kanji:string, hangul:string, standalone?:boolean, compress?:boolean}} options
+ * @param {{input:string, family:string, weight:string, variant:"A"|"C", kanji:string, hangul:string, standalone?:boolean, compress?:boolean, benchmark?:boolean}} options
  * @returns {string} Path to the last verified cache entry.
  */
 export function publish({
@@ -88,9 +88,10 @@ export function publish({
   hangul,
   standalone = true,
   compress = true,
+  benchmark = false,
 }) {
   const name = path.basename(input);
-  const root = "build/release";
+  const root = benchmark ? "build/benchmark" : "build/release";
   const common = [
     "pnpm-lock.yaml",
     "make/helpers/font-io.mjs",
@@ -123,20 +124,23 @@ export function publish({
     input = hinted;
   }
   if (!compress) return input;
-  const script = "make/pass2/subroutinize.mjs";
+  const script = benchmark ? "make/pass2/fast-subr.mjs" : "make/pass2/subroutinize.mjs";
+  // The fast encoder requires fixed-width offsets. Compare its final result
+  // directly to the original hinted face as an independent end-to-end check.
+  const source = benchmark && variant === "C" ? canonical(input, root) : input;
   const compressed = path.join(root, variant, name);
   const outputHash = cached(
     compressed,
-    [...common, hash, hashFile(script), hashFile("tools/verify-subr.mjs")],
+    [...common, hash, hashFile(source), hashFile(script), hashFile("tools/verify-subr.mjs")],
     target => {
-      execFileSync(process.execPath, [heap, script, input, target], {
+      execFileSync(process.execPath, [heap, script, source, target], {
         stdio: "inherit",
       });
       worker("verify", { input, target });
     },
   );
   const out = path.join(variant === "C" ? "out/OTF" : "out/OTF-A", name);
-  if (standalone) install(compressed, out, outputHash);
+  if (standalone && !benchmark) install(compressed, out, outputHash);
   return compressed;
 }
 function install(compressed, out, outputHash) {
@@ -149,8 +153,8 @@ function install(compressed, out, outputHash) {
   }
 }
 /** Canonicalize each hinted face once for all overlapping collections. */
-export function canonical(input) {
-  const file = path.join("build/release/canonical", path.basename(input));
+export function canonical(input, root = "build/release") {
+  const file = path.join(root, "canonical", path.basename(input));
   cached(
     file,
     [

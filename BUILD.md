@@ -73,6 +73,14 @@ uv pip install --python build/hint/py/Scripts/python.exe afdko==5.0.1 fonttools=
 
 六组 Hint 参数在 `config.json` 的 `hint.weights`、`hint.zones` 和 `hint.protectedRanges` 中配置。斜体复用同字重正体参数，各区域共用按字重测量的东亚参数。制表符号、方块与指定 Powerline 字形跳过 Hint。Hint 改变轮廓时回退该字形并移除其 Hint，压缩后再次校验轮廓、字宽、分组和 Hint。
 
+## 独立 OTF 压缩基准
+
+准备好 C 版环境后，运行 `pnpm build bench-pair` 测试 Mono 和 Gothic 的 SC Regular。也可用 `bench-mono` 只测 Mono SC，或用 `bench-regular` 测试全部 18 款 Regular 正体。先准备轮廓，再同时处理最多两款字体，每款依次生成 A 和 C。每个进程的 Hint 并发数默认是 4，可用 `HINT_JOBS` 覆盖。
+
+实验压缩器将重复的绘图指令提取为全局子程序。C 版先统一 CFF 编码。两个版本都逐字形验证，结果和缓存写入 `build/benchmark/`，不生成 OTC，也不写入 `out/`。日志里的 `Benchmark completed` 只统计准备好轮廓之后的耗时。复测时注意区分缓存命中和冷构建。
+
+在已接入 BuildPulse 的仓库中手动触发 `BuildPulse font benchmark` 工作流，选择 `pair-sc`、`mono-sc` 或 `all-18`。工作流用 `/usr/bin/time -v` 记录含字体下载和轮廓生成的构建耗时，不上传字体。
+
 ## 增量缓存
 
 Verda 管理圆角与合并。发布阶段在 `build/release/hint`、`build/release/A` 和 `build/release/C` 各保留每款字体最近一次成功结果与 SHA-256 校验记录。输入内容、相关脚本、锁文件及 Hint 工具版本参与相应阶段的缓存判断。命中时日志显示 `[cache hit]`。发布目录文件缺失或损坏时从缓存恢复。只清理 `out` 不会丢失缓存。清理整个 `build` 也会移除默认的 Python 环境。

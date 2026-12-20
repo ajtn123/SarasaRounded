@@ -27,7 +27,7 @@ const modes = [
 ];
 async function outlineScripts(t) {
   const files = await build.predefinedFuncs.FileList({ under: "make", pattern: "**/*.mjs" })(t);
-  return files.filter(f => !/(hint-profiles|subroutinize)\.mjs$/.test(f)).map(fu);
+  return files.filter(f => !/(hint-profiles|subroutinize|fast-subr)\.mjs$/.test(f)).map(fu);
 }
 const sources = new Map();
 function sourceGoal(key, name) {
@@ -230,20 +230,21 @@ function registerStyle(family, region, weight, east, sharedPunct) {
     });
   });
   const suffix = `${prefix}${weight}`;
-  async function prepare(t, variant, options = {}) {
+  async function inputs(t) {
     const [input, kanji, hangul] = await t.need(fast, east.kanji, east.hangul);
-    const { publish } = await import("./tools/release.mjs");
-    return publish({
+    return {
       input: input.full,
       kanji: kanji.full,
       hangul: hangul.full,
       family,
       weight: upright(config, weight),
-      variant,
-      ...options,
-    });
+    };
   }
-  const targets = { fast, punct, prepare };
+  async function prepare(t, variant, options = {}) {
+    const { publish } = await import("./tools/release.mjs");
+    return publish({ ...(await inputs(t)), variant, ...options });
+  }
+  const targets = { fast, punct, prepare, inputs };
   for (const [key, variant] of [
     ["release", "C"],
     ["unhinted", "A"],
@@ -405,4 +406,19 @@ for (const variant of config.release.variants) {
 phony("release", async t => {
   for (const v of config.release.variants) await t.need(releaseGoals.get(v));
 });
+const benchmarks = {
+  "bench-mono": [stem("Mono", "SC", "Regular")],
+  "bench-pair": ["Mono", "Gothic"].map(f => stem(f, "SC", "Regular")),
+  "bench-regular": config.subfamilyOrder.flatMap(r =>
+    config.familyOrder.map(f => stem(f, r, "Regular")),
+  ),
+};
+for (const [target, ids] of Object.entries(benchmarks)) {
+  phony(target, async t => {
+    const { runBenchmark } = await import("./tools/benchmark.mjs");
+    const jobs = [];
+    for (const id of ids) jobs.push(await members.get(id).inputs(t));
+    await runBenchmark(jobs);
+  });
+}
 export default build;

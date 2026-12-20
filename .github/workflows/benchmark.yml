@@ -1,0 +1,70 @@
+name: BuildPulse font benchmark
+
+"on":
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Regular upright faces to build in both A and C
+        type: choice
+        options:
+          - mono-sc
+          - pair-sc
+          - all-18
+        default: pair-sc
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: bp-ubuntu-latest-x64-8x
+    timeout-minutes: 360
+    env:
+      HINT_JOBS: "4"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Prepare build tools
+        run: |
+          set -euo pipefail
+          nproc
+          free -h
+          df -h .
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libarchive-tools time
+          npm install --global pnpm@10
+          pnpm install --frozen-lockfile
+          python -m venv build/hint/py
+          build/hint/py/bin/python -m pip install afdko==5.0.1 fonttools==4.69.1
+          node --version
+          pnpm --version
+      - name: Measure cold build including font downloads
+        env:
+          SCOPE: ${{ inputs.scope }}
+        run: |
+          set -euo pipefail
+          case "$SCOPE" in
+            mono-sc) target=bench-mono ;;
+            pair-sc) target=bench-pair ;;
+            all-18) target=bench-regular ;;
+            *) exit 2 ;;
+          esac
+          /usr/bin/time -v pnpm build "$target"
+      - name: Report disk and memory usage
+        if: always()
+        run: |
+          df -h .
+          du -sh .
+          du -sh source build out 2>/dev/null || true
+          free -h
+          if test -r /sys/fs/cgroup/memory.peak; then
+            echo "Cgroup peak memory in bytes $(cat /sys/fs/cgroup/memory.peak)"
+          fi
