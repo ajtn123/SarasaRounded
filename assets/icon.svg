@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Sarasa Rounded</title>
+  <rect width="256" height="256" rx="58" fill="#075653"/>
+  <g fill="none" stroke-linecap="round">
+    <path stroke="#FFF9EB" stroke-width="30"
+      d="M181 68 C170 53 151 48 126 48 C92 48 69 62 69 85
+         C69 110 93 120 128 128 C163 136 187 146 187 171
+         C187 194 164 208 130 208 C105 208 86 203 75 188"/>
+    <path stroke="#FFAB5C" stroke-width="14" d="M134 96 H178 M78 160 H122"/>
+  </g>
+</svg>
