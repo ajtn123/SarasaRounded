@@ -18,7 +18,12 @@ permissions:
 
 jobs:
   benchmark:
-    runs-on: bp-ubuntu-latest-x64-8x
+    name: ${{ matrix.arch }} / ${{ inputs.scope }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    runs-on: bp-ubuntu-latest-${{ matrix.arch }}-8x
     timeout-minutes: 360
     env:
       HINT_JOBS: "4"
@@ -35,17 +40,23 @@ jobs:
       - name: Prepare build tools
         run: |
           set -euo pipefail
+          uname -m
+          test "$(node -p process.arch)" = "${{ matrix.arch }}"
+          lscpu
           nproc
           free -h
           df -h .
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libarchive-tools time
+          # AFDKO 5.0.1 needs a native build on Linux arm64.
+          sudo apt-get install -y --no-install-recommends libarchive-tools time build-essential cmake ninja-build uuid-dev
           npm install --global pnpm@10
           pnpm install --frozen-lockfile
           python -m venv build/hint/py
-          build/hint/py/bin/python -m pip install afdko==5.0.1 fonttools==4.69.1
+          CMAKE_BUILD_PARALLEL_LEVEL=8 build/hint/py/bin/python -m pip install afdko==5.0.1 fonttools==4.69.1
+          build/hint/py/bin/python -c 'import afdko._internal'
           node --version
           pnpm --version
+          echo "SETUP_SECONDS=$SECONDS" >> "$GITHUB_ENV"
       - name: Measure cold build including font downloads
         env:
           SCOPE: ${{ inputs.scope }}
@@ -57,7 +68,16 @@ jobs:
             all-18) target=bench-regular ;;
             *) exit 2 ;;
           esac
-          /usr/bin/time -v pnpm build "$target"
+          /usr/bin/time -v pnpm build "$target" | tee "$RUNNER_TEMP/benchmark.log"
+          elapsed=$SECONDS
+          post=$(sed -nE 's/.*Benchmark completed .*seconds: ([0-9.]+).*/\1/p' "$RUNNER_TEMP/benchmark.log")
+          test -n "$post"
+          {
+            echo "### ${{ matrix.arch }} / $SCOPE"
+            echo "| Tool setup (s) | Cold build (s) | Of which A+C after outlines (s) |"
+            echo "|---:|---:|---:|"
+            echo "| $SETUP_SECONDS | $elapsed | $post |"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Report disk and memory usage
         if: always()
         run: |

@@ -79,7 +79,7 @@ uv pip install --python build/hint/py/Scripts/python.exe afdko==5.0.1 fonttools=
 
 实验压缩器将重复的绘图指令提取为全局子程序。C 版先统一 CFF 编码。两个版本都逐字形验证，结果和缓存写入 `build/benchmark/`，不生成 OTC，也不写入 `out/`。日志里的 `Benchmark completed` 只统计准备好轮廓之后的耗时。复测时注意区分缓存命中和冷构建。
 
-在已接入 BuildPulse 的仓库中手动触发 `BuildPulse font benchmark` 工作流，选择 `pair-sc`、`mono-sc` 或 `all-18`。工作流用 `/usr/bin/time -v` 记录含字体下载和轮廓生成的构建耗时，不上传字体。
+在已接入 BuildPulse 的仓库中手动触发 `BuildPulse font benchmark` 工作流，选择 `pair-sc`、`mono-sc` 或 `all-18`。每次同时请求 x64 和 ARM64 两台 8 核机器，分别计入用量。摘要列出工具准备、含字体下载的冷构建、冷构建中轮廓准备完成后的 A+C 处理耗时。Linux ARM64 需要从源码编译 AFDKO，耗时计入工具准备。工作流不上传字体。
 
 ## 增量缓存
 
