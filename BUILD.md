@@ -25,6 +25,8 @@ pnpm test
 
 ## 配置与流程
 
+`nameLanguages` 控制所有区域写入的字体名称语言。保留 `en_US` 供 PostScript 名称使用。`codePages` 按区域追加 Windows 代码页标记，不改变 Unicode 字符覆盖。所有区域同时声明 CP1252 和 CP437。
+
 - `config.json` 的 `familyOrder`、`subfamilyOrder`、`styleOrder` 决定成员和顺序。内部键 `Ui` 在文件名中写作 UI。版本来自 `package.json`。
 - `fontSources` 固定来源、版本、文件和校验信息。用 `pnpm sources:check` 检查上游，`pnpm sources:update` 更新。CL 仅用无后缀尚古，其他区域共用思源黑体 Super OTC。
 - `rounding.weights` 按正体字重配置东亚外角、内角、参考笔画宽度及两种西文半径。Regular 使用外角 52、内角 21、Iosevka 36、Inter 42，单位为千分之一 em。斜体通过 `styles.*.uprightStyleMap` 继承。预览取样由 `rounding.proofRadii` 管理。

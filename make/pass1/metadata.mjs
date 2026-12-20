@@ -1,8 +1,13 @@
+import assert from "node:assert/strict";
+
 import { Ot } from "ot-builder";
 
-export function setFontMetadata(font, fMono, selectorList, encodings, namings) {
-  // Set font name
-  nameFont(font, fMono, selectorList, encodings, namings);
+const { CodePageRange1: cp } = Ot.Os2;
+const pageBits = { jis: cp.CP932, gbk: cp.CP936, big5: cp.CP950, korean: cp.CP949 | cp.CP1361 };
+
+/** Add regional Windows code pages without changing Unicode coverage or inherited flags. */
+export function setFontMetadata(font, codePages, names) {
+  nameFont(font, names);
 
   // Set fsSelection
   font.os2.fsSelection |= Ot.Os2.FsSelection.USE_TYPO_METRICS;
@@ -14,15 +19,13 @@ export function setFontMetadata(font, fMono, selectorList, encodings, namings) {
   // Fix Inter's usWeightClass
   font.os2.usWeightClass = 100 * Math.round(font.os2.usWeightClass / 100);
 
-  // Set encodings
-  if (encodings.jis) font.os2.ulCodePageRange1 |= Ot.Os2.CodePageRange1.CP932;
-  if (encodings.gbk) font.os2.ulCodePageRange1 |= Ot.Os2.CodePageRange1.CP936;
-  if (encodings.korean)
-    font.os2.ulCodePageRange1 |= Ot.Os2.CodePageRange1.CP949 | Ot.Os2.CodePageRange1.CP1361;
-  if (encodings.big5) font.os2.ulCodePageRange1 |= Ot.Os2.CodePageRange1.CP950;
-
-  // Enable generic support for CP1252 and 437
-  font.os2.ulCodePageRange1 |= Ot.Os2.CodePageRange1.CP1252 | Ot.Os2.CodePageRange2.CP437;
+  for (const page of codePages) {
+    assert(Object.hasOwn(pageBits, page), `Unknown code page ${page}`);
+    font.os2.ulCodePageRange1 |= pageBits[page];
+  }
+  font.os2.ulCodePageRange1 |= cp.CP1252;
+  // Bit 31 of the first word means Symbol. CP437 belongs in the second.
+  font.os2.ulCodePageRange2 |= Ot.Os2.CodePageRange2.CP437;
 
   // Set Panose bits
   font.os2.panose = {
@@ -48,22 +51,19 @@ export function setFontMetadata(font, fMono, selectorList, encodings, namings) {
     Ot.Head.Flags.InstructionsMayDependOnPointSize;
 }
 
-// Naming functions
-function nameFont(font, _fMono, selectorList, _encodings, namings) {
+/** Emit localized family names while keeping one English PostScript identity. */
+function nameFont(font, { languages, naming, region, style, copyright, version }) {
+  assert(
+    languages.includes("en_US") && new Set(languages).size === languages.length,
+    "Expected unique name languages including en_US",
+  );
   const recs = [];
-  const defaultNg = namings.en_US;
-  const selector = new Set(selectorList);
-  for (const language in namings) {
-    const langID = langIDMap[language];
-    const ng = namings[language];
-    if (!ng || !langID || !selector.has(language)) continue;
-    createNameTuple(recs, langID, ng.family, defaultNg.style, ng.style || defaultNg.style);
-    if (ng.copyright) recs.push(nameEntry(WIN, UNICODE, langID, COPYRIGHT, ng.copyright));
-    if (ng.version) recs.push(nameEntry(WIN, UNICODE, langID, VERSION, ng.version));
-    if (ng.manufacturer) recs.push(nameEntry(WIN, UNICODE, langID, MANUFACTURER, ng.copyright));
-    if (ng.trademark) recs.push(nameEntry(WIN, UNICODE, langID, TRADEMARK, ng.trademark));
-    if (ng.designer) recs.push(nameEntry(WIN, UNICODE, langID, DESIGNER, ng.designer));
+  for (const locale of languages) {
+    assert(Object.hasOwn(langIDMap, locale) && naming[locale], `Missing family name for ${locale}`);
+    createNameTuple(recs, langIDMap[locale], `${naming[locale]} ${region}`, style);
   }
+  recs.push(nameEntry(WIN, UNICODE, langIDMap.en_US, COPYRIGHT, copyright));
+  recs.push(nameEntry(WIN, UNICODE, langIDMap.en_US, VERSION, version));
   const ids = new Set(
     font.gsub.features.flatMap(f => {
       const p = f.params?.value;
@@ -87,12 +87,16 @@ const UNIQUE_NAME = 3;
 const FULL_NAME = 4;
 const VERSION = 5;
 const POSTSCRIPT = 6;
-const TRADEMARK = 7;
-const MANUFACTURER = 8;
-const DESIGNER = 9;
 const PREFERRED_FAMILY = 16;
 const PREFERRED_STYLE = 17;
-const langIDMap = { en_US: 1033, zh_CN: 2052, zh_TW: 1028, zh_HK: 3076, ja_JP: 1041, ko_KR: 1042 };
+export const langIDMap = {
+  en_US: 1033,
+  zh_CN: 2052,
+  zh_TW: 1028,
+  zh_HK: 3076,
+  ja_JP: 1041,
+  ko_KR: 1042,
+};
 
 function nameEntry(p, e, l, n, str) {
   return { platformID: p, encodingID: e, languageID: l, nameID: n, value: str };
@@ -103,7 +107,7 @@ function toPostscriptName(name) {
 
 function compatibilityName(family, style) {
   if (style === "Regular" || style === "Bold" || style === "Italic" || style === "Bold Italic") {
-    return { family, style, standardFour: true };
+    return { family, style };
   } else {
     if (/^Extra/.test(style)) {
       // Prevent name overflow
@@ -113,20 +117,19 @@ function compatibilityName(family, style) {
       return {
         family: `${family} ${style.replace(/Italic/, "").trim()}`,
         style: "Italic",
-        standardFour: false,
       };
     } else {
-      return { family: `${family} ${style}`, style: "Regular", standardFour: false };
+      return { family: `${family} ${style}`, style: "Regular" };
     }
   }
 }
 
-function createNameTuple(sink, langID, family, style, localizedStyle) {
+function createNameTuple(sink, langID, family, style) {
   const compat = compatibilityName(family, style);
   sink.push(nameEntry(WIN, UNICODE, langID, PREFERRED_FAMILY, family));
   sink.push(nameEntry(WIN, UNICODE, langID, PREFERRED_STYLE, style));
   sink.push(nameEntry(WIN, UNICODE, langID, FAMILY, compat.family));
-  const compatStyle = compat.standardFour ? localizedStyle : compat.style;
+  const compatStyle = compat.style;
   sink.push(nameEntry(WIN, UNICODE, langID, STYLE, compatStyle));
   if (compatStyle === "Regular") {
     sink.push(nameEntry(WIN, UNICODE, langID, FULL_NAME, `${compat.family}`));

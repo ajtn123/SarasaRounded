@@ -16,7 +16,6 @@ import { setFontMetadata } from "./metadata.mjs";
 
 const __dirname = url.fileURLToPath(new URL(".", import.meta.url));
 const globalConfig = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../config.json")));
-const ENCODINGS = globalConfig.os2encodings;
 const { iosevka, inter, shs, shanggu } = globalConfig.fontSources;
 
 export default pass;
@@ -70,33 +69,16 @@ async function pass(argv) {
   }
   const restoreMerged = saveFeatureParams(main);
   const eastAsian = argv.subfamily === shanggu.region ? shanggu : shs;
-  setFontMetadata(
-    main,
-    !!argv.mono,
-    globalConfig.nameTupleSelector[argv.subfamily],
-    ENCODINGS[argv.subfamily],
-    {
-      en_US: {
-        copyright: [!argv.mono && inter.copyright, iosevka.copyright, eastAsian.copyright]
-          .filter(Boolean)
-          .join(" "),
-        version: `Version ${argv.version}`,
-        family: `${globalConfig.families[argv.family].naming.en_US} ${argv.subfamily}`,
-        style: globalConfig.styles[argv.style].name,
-      },
-      ...Object.fromEntries(
-        globalConfig.nameTupleSelector[argv.subfamily]
-          .filter(locale => locale !== "en_US")
-          .map(locale => [
-            locale,
-            {
-              family: `${globalConfig.families[argv.family].naming[locale]} ${argv.subfamily}`,
-              style: globalConfig.styles[argv.style].name,
-            },
-          ]),
-      ),
-    },
-  );
+  setFontMetadata(main, globalConfig.codePages[argv.subfamily], {
+    languages: globalConfig.nameLanguages,
+    naming: globalConfig.families[argv.family].naming,
+    region: argv.subfamily,
+    style: globalConfig.styles[argv.style].name,
+    copyright: [!argv.mono && inter.copyright, iosevka.copyright, eastAsian.copyright]
+      .filter(Boolean)
+      .join(" "),
+    version: `Version ${argv.version}`,
+  });
 
   CliProc.gcFont(main, Ot.ListGlyphStoreFactory);
 

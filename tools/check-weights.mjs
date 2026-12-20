@@ -6,6 +6,7 @@ import { FontIo } from "ot-builder";
 
 import { readFont } from "../make/helpers/font-io.mjs";
 import { isVariant } from "../make/latin/variants.mjs";
+import { langIDMap } from "../make/pass1/metadata.mjs";
 
 const weights = { ExtraLight: 200, Light: 300, Regular: 400, SemiBold: 600, Bold: 700 };
 const config = JSON.parse(await fs.readFile("config.json", "utf8"));
@@ -35,12 +36,13 @@ async function inspect(style) {
       assert(modern?.geometry && modern === traditional, `${style} CL: ${pair}`);
     }
   }
-  const locale = config.nameTupleSelector[region][1];
-  const lang = { zh_CN: 2052, zh_TW: 1028, zh_HK: 3076, ja_JP: 1041, ko_KR: 1042 }[locale];
-  assert.equal(
-    font.name.records.find(r => r.languageID === lang && r.nameID === 16)?.value,
-    `${config.families.Mono.naming[locale]} ${region}`,
-  );
+  for (const locale of config.nameLanguages) {
+    assert.equal(
+      font.name.records.find(r => r.languageID === langIDMap[locale] && r.nameID === 16)?.value,
+      `${config.families.Mono.naming[locale]} ${region}`,
+    );
+  }
+  assert(font.os2.ulCodePageRange2 & 0x80000000, "Missing CP437");
   assert.equal(name(17), spec.name);
   assert.equal(Boolean(font.head.macStyle & 2), italic);
   assert.equal(Boolean(font.os2.fsSelection & 1), italic);

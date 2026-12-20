@@ -360,51 +360,14 @@
       }
     }
   },
-  "nameTupleSelector": {
-    "SC": ["en_US", "zh_CN"],
-    "TC": ["en_US", "zh_TW"],
-    "HC": ["en_US", "zh_HK"],
-    "J": ["en_US", "ja_JP"],
-    "K": ["en_US", "ko_KR"],
-    "CL": ["en_US", "zh_TW"]
-  },
-  "os2encodings": {
-    "SC": {
-      "gbk": true,
-      "big5": false,
-      "jis": false,
-      "korean": false
-    },
-    "TC": {
-      "gbk": false,
-      "big5": true,
-      "jis": false,
-      "korean": false
-    },
-    "HC": {
-      "gbk": false,
-      "big5": true,
-      "jis": false,
-      "korean": false
-    },
-    "J": {
-      "gbk": false,
-      "big5": false,
-      "jis": true,
-      "korean": false
-    },
-    "K": {
-      "gbk": false,
-      "big5": false,
-      "jis": false,
-      "korean": true
-    },
-    "CL": {
-      "gbk": false,
-      "big5": true,
-      "jis": false,
-      "korean": false
-    }
+  "nameLanguages": ["en_US", "zh_CN", "zh_TW", "zh_HK", "ja_JP", "ko_KR"],
+  "codePages": {
+    "SC": ["gbk"],
+    "TC": ["big5"],
+    "HC": ["big5"],
+    "J": ["jis"],
+    "K": ["korean"],
+    "CL": ["big5"]
   },
   "fontSources": {
     "shs": {
