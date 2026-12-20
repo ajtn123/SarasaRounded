@@ -1,0 +1,6 @@
+local/
+source/
+build/
+out/
+
+node_modules/

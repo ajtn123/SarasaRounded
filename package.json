@@ -1,0 +1,29 @@
+{
+  "name": "sarasa-rounded",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "verda -f verdafile.mjs",
+    "sources:fetch": "node tools/font-sources.mjs fetch",
+    "sources:check": "node tools/font-sources.mjs check",
+    "sources:update": "node tools/font-sources.mjs update",
+    "check:crossings": "node tools/check-crossings.mjs",
+    "check:weights": "node tools/check-weights.mjs",
+    "preview:charset": "node tools/charset/generate.mjs",
+    "preview:styles": "node tools/compare-weights.mjs --paired",
+    "preview:weights": "node tools/compare-weights.mjs",
+    "clean": "verda -f verdafile.mjs clean",
+    "full-clean": "verda -f verdafile.mjs full-clean",
+    "lint": "biome check .",
+    "lint:fix": "biome check . --write"
+  },
+  "dependencies": {
+    "fs-extra": "^11.4.1",
+    "ot-builder": "1.8.1",
+    "verda": "1.14.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11"
+  }
+}
