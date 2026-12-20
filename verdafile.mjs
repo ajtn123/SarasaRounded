@@ -31,21 +31,29 @@ function sourceGoal(key, name) {
   return sources.get(target);
 }
 
+// All regions and weights share one Super OTC. Parse it once per build.
+let collection;
+function readCollection(file) {
+  collection ??= fs.readFile(file).then(data => FontIo.readSfntTtc(data));
+  return collection;
+}
+
 function registerWeight(region, weight) {
   const rounding = config.styles[weight].rounding;
-  const suffix = config.shsSourceMap.styleMap[weight] ?? weight;
-  const shanggu = region === config.shangguSource.region;
-  const family = shanggu ? config.shangguSource.family : config.shsSourceMap.region[region];
+  const { shs, shanggu: cl } = config.fontSources;
+  const shanggu = region === cl.region;
+  const suffix = (shanggu ? cl : shs).styleMap[weight] ?? weight;
+  const family = shanggu ? cl.family : shs.region[region];
   const psName = `${family}-${suffix}`;
   const source = shanggu
     ? sourceGoal("shanggu", `${family}/${psName}.otf`)
-    : sourceGoal("shs", `SourceHanSans-${suffix}.ttc`);
+    : sourceGoal("shs", shs.collection);
   const face = file(
     `build/${shanggu ? "shanggu" : "shs"}/${region}-${weight}.otf`,
     async (context, out) => {
       const [input] = await context.need(source, fu("config.json"), de(out.dir));
-      const buf = await fs.readFile(input.full);
-      const faces = shanggu ? [FontIo.readSfntOtf(buf)] : FontIo.readSfntTtc(buf);
+      const buf = shanggu ? await fs.readFile(input.full) : null;
+      const faces = shanggu ? [FontIo.readSfntOtf(buf)] : await readCollection(input.full);
       const selected = faces.filter(f => matches(f, psName));
       assert.equal(selected.length, 1, psName);
       assert(selected[0].tables.has("CFF "));
@@ -202,6 +210,11 @@ const { face: sc, psName } = regions.get("SC")[weights.indexOf("Regular")];
 const { latinSource, latin, latinProofs } = latinTargets.get("Regular");
 phony("extract", async context => {
   await context.need(sc);
+});
+phony("extract-regions", async context => {
+  for (const targets of regions.values()) {
+    await context.need(...targets.map(target => target.face));
+  }
 });
 phony("check", async context => {
   const [input] = await context.need(sc, fu("make/helpers/font-io.mjs"));

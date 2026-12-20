@@ -68,9 +68,9 @@ async function pass(argv) {
     {
       en_US: {
         copyright:
-          argv.subfamily === globalConfig.shangguSource.region
-            ? `${globalConfig.copyright} ${globalConfig.shangguSource.copyright}`
-            : globalConfig.copyright,
+          argv.subfamily === globalConfig.fontSources.shanggu.region
+            ? `${globalConfig.fontSources.copyright} ${globalConfig.fontSources.shanggu.copyright}`
+            : globalConfig.fontSources.copyright,
         version: `Version ${argv.version}`,
         family: `${globalConfig.families[argv.family].naming.en_US} ${argv.subfamily}`,
         style: globalConfig.styles[argv.style].name,

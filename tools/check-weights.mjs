@@ -29,7 +29,7 @@ async function inspect(style) {
   const name = id => font.name.records.find(r => r.languageID === 1033 && r.nameID === id)?.value;
   assert.equal(name(16), `Sarasa Rounded Mono ${region}`);
   // CL intentionally keeps both code points while displaying one historical form.
-  if (region === config.shangguSource.region) {
+  if (region === config.fontSources.shanggu.region) {
     for (const pair of ["青靑", "尚尙", "兑兌", "温溫", "為爲", "真眞"]) {
       const [modern, traditional] = [...pair].map(c => font.cmap.unicode.get(c.codePointAt(0)));
       assert(modern?.geometry && modern === traditional, `${style} CL: ${pair}`);

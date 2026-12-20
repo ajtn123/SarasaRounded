@@ -8,8 +8,9 @@ assert(["fetch", "check", "update"].includes(mode), "Expected fetch, check or up
 const raw = await fs.readFile("config.json", "utf8");
 const config = JSON.parse(raw);
 const pins = config.fontSources;
-const keys = args.length ? [...new Set(args)] : Object.keys(pins);
-for (const key of keys) assert(Object.hasOwn(pins, key), `Unknown source ${key}`);
+const sources = Object.keys(pins).filter(key => pins[key]?.repo);
+const keys = args.length ? [...new Set(args)] : sources;
+for (const key of keys) assert(sources.includes(key), `Unknown source ${key}`);
 let changed = false;
 for (const key of keys) {
   if (mode === "fetch") {
@@ -33,7 +34,14 @@ for (const key of keys) {
   if (mode === "check") continue;
   assert(pin.url.includes(`/${pin.tag}/`), `Missing release tag in ${pin.url}`);
   pin.url = pin.url.replace(`/${pin.tag}/`, `/${tag}/`);
-  if (key === "iosevka") {
+  if (key === "shs") {
+    // Adobe numbers the release assets. Match the Super OTC even if its prefix changes.
+    const assets = release.assets.filter(
+      a => a.name.replace(/^\d+_/, "") === `${pin.collection}.zip`,
+    );
+    assert.equal(assets.length, 1, `Expected one Super OTC archive for ${tag}`);
+    pin.url = assets[0].browser_download_url;
+  } else if (key === "iosevka") {
     pin.url = pin.url.replace(`-${pin.tag.slice(1)}.zip`, `-${tag.slice(1)}.zip`);
   }
   pin.tag = tag;

@@ -75,14 +75,20 @@ function validate(file, data, config) {
   const ttc = file.endsWith(".ttc");
   const fonts = ttc ? FontIo.readSfntTtc(data) : [FontIo.readSfntOtf(data)];
   if (ttc) {
-    const suffix = path.basename(file, ".ttc").split("-").at(-1);
+    const { shs, shanggu } = config.fontSources;
+    assert.equal(file, shs.collection);
     for (const region of config.subfamilyOrder) {
-      if (region === config.shangguSource.region) continue;
-      const name = `${config.shsSourceMap.region[region]}-${suffix}`;
-      assert(
-        fonts.some(f => matches(f, name)),
-        `Missing face ${name}`,
-      );
+      if (region === shanggu.region) continue;
+      for (const style of config.styleOrder) {
+        if (!config.styles[style].rounding) continue;
+        const suffix = shs.styleMap[style] ?? style;
+        const name = `${shs.region[region]}-${suffix}`;
+        assert.equal(
+          fonts.filter(f => matches(f, name)).length,
+          1,
+          `Expected one face for ${name}`,
+        );
+      }
     }
   } else if (file.endsWith(".otf")) {
     assert(matches(fonts[0], path.basename(file, ".otf")), `Wrong face for ${file}`);
@@ -120,7 +126,7 @@ export async function ensureFile(config, key, file, upgrade = false) {
     const bundle = await archives.get(id);
     data = execFileSync(process.platform === "win32" ? "tar" : "bsdtar", ["-xOf", bundle, file], {
       windowsHide: true,
-      maxBuffer: 64 * 1024 * 1024,
+      maxBuffer: (file.endsWith(".ttc") ? 256 : 64) * 1024 * 1024,
     });
   } else {
     data = await download(pin.url.replace("{file}", file));

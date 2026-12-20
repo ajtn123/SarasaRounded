@@ -308,41 +308,32 @@
     "HC": ["en_US", "zh_HK"],
     "CL": ["en_US", "zh_TW"]
   },
-  "copyright": "Copyright (c) 2015-2025, Renzhi Li (aka. Belleve Invis, belleve@typeof.net). Portions Copyright (c) 2016 The Inter Project Authors. Portions Copyright (c) 2014-2021 Adobe Systems Incorporated (http://www.adobe.com/). Portions Copyright (c) 2012 Google Inc.",
-  "shsSourceMap": {
-    "defaultRegion": "SourceHanSans",
-    "region": {
-      "J": "SourceHanSans",
-      "K": "SourceHanSansK",
-      "SC": "SourceHanSansSC",
-      "TC": "SourceHanSansTC",
-      "HC": "SourceHanSansHC",
-      "J-HW": "SourceHanSansHW",
-      "K-HW": "SourceHanSansHWK",
-      "SC-HW": "SourceHanSansHWSC",
-      "TC-HW": "SourceHanSansHWTC",
-      "HC-HW": "SourceHanSansHWHC"
-    },
-    "styleMap": {
-      "SemiBold": "Medium"
-    }
-  },
-  "shangguSource": {
-    "region": "CL",
-    "family": "ShangguSans",
-    "copyright": "© 2022-2026 Shanggu Fonts."
-  },
   "fontSources": {
+    "copyright": "Copyright (c) 2015-2025, Renzhi Li (aka. Belleve Invis, belleve@typeof.net). Portions Copyright (c) 2016 The Inter Project Authors. Portions Copyright (c) 2014-2021 Adobe Systems Incorporated (http://www.adobe.com/). Portions Copyright (c) 2012 Google Inc.",
     "shs": {
       "repo": "adobe-fonts/source-han-sans",
       "tag": "2.005R",
-      "url": "https://raw.githubusercontent.com/adobe-fonts/source-han-sans/2.005R/OTC/{file}",
+      "url": "https://github.com/adobe-fonts/source-han-sans/releases/download/2.005R/01_SourceHanSans.ttc.zip",
+      "archiveSha256": "a024cf1759494847cd47aae4379bcb3dc530017c709f3f503ee0ed918dd92952",
+      "collection": "SourceHanSans.ttc",
       "sha256": {
-        "SourceHanSans-ExtraLight.ttc": "d837ff73a9e181c114e2cf2b2fb7f94f68b4c3b6e45920f0f2fec2ea0c3c64fb",
-        "SourceHanSans-Light.ttc": "a793e1447d3304253167f3f9793d49d0d27725f1def4695d48f79197c5580855",
-        "SourceHanSans-Regular.ttc": "a6c02f75f3b56f36938bcc662eff728d6808d852db4d65835a47b489f042c5f7",
-        "SourceHanSans-Medium.ttc": "9770038d8da4330d663f9c9c8b01a49f39d0936bb940cfb2b2d73e1c49add249",
-        "SourceHanSans-Bold.ttc": "a5ac8e8f4508e8a1e453946595c804249d37d4ce9919f03b8beee1ca9f951092"
+        "SourceHanSans.ttc": "1382ea173f57af2ef9de32b41ce24d9c33fe69b8f4f2eae7cf05e64a4efd8aef"
+      },
+      "defaultRegion": "SourceHanSans",
+      "region": {
+        "J": "SourceHanSans",
+        "K": "SourceHanSansK",
+        "SC": "SourceHanSansSC",
+        "TC": "SourceHanSansTC",
+        "HC": "SourceHanSansHC",
+        "J-HW": "SourceHanSansHW",
+        "K-HW": "SourceHanSansHWK",
+        "SC-HW": "SourceHanSansHWSC",
+        "TC-HW": "SourceHanSansHWTC",
+        "HC-HW": "SourceHanSansHWHC"
+      },
+      "styleMap": {
+        "SemiBold": "Medium"
       }
     },
     "iosevka": {
@@ -375,6 +366,12 @@
         "ShangguSans/ShangguSans-Regular.otf": "9b66fa22374aa8a6ed9086bb90cdc622fec76438accd9b9fcb2939aa77cdf9bb",
         "ShangguSans/ShangguSans-Medium.otf": "8d7e6026bfc52142344747bbfe881307dda023d0fa0d636e417782ca1dccc915",
         "ShangguSans/ShangguSans-Bold.otf": "2b2ebfaa5adde63bd5cbdca068f9e1b0f03d006a9cb6cc6416cb29cb2695ac94"
+      },
+      "region": "CL",
+      "family": "ShangguSans",
+      "copyright": "© 2022-2026 Shanggu Fonts.",
+      "styleMap": {
+        "SemiBold": "Medium"
       }
     }
   }
