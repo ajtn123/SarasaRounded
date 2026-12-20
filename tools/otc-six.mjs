@@ -1,5 +1,5 @@
 // Experimental nested CFF ranges for the 18 Regular upright faces.
-// node --max-old-space-size=8192 tools/otc-six.mjs A|C length|gain|dual
+// node --max-old-space-size=8192 tools/otc-six.mjs A|C length|gain|dual|dualall|dual64
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
@@ -8,7 +8,9 @@ import { FontIo } from "ot-builder";
 import { baseline, dir, encode, index, layout, leaders, parse, tag } from "./otc-six-common.mjs";
 
 const [, , variant, method] = process.argv;
-assert(["A", "C"].includes(variant) && ["length", "gain", "dual"].includes(method));
+const wide = method === "dualall" || method === "dual64";
+const dual = method === "dual" || wide;
+assert(["A", "C"].includes(variant) && (dual || ["length", "gain"].includes(method)));
 const { fonts, bytes } = baseline();
 if (variant === "C") {
   const tables = leaders.map((i, n) => {
@@ -25,7 +27,7 @@ if (variant === "C") {
   for (const [i, n] of layout.entries()) fonts[i].tables.set(tag, tables[n]);
 }
 const base = variant === "A" ? bytes : FontIo.writeSfntTtc(fonts);
-if (method !== "dual") fs.writeFileSync(`${dir}/${variant}-base.otc`, base);
+if (!dual) fs.writeFileSync(`${dir}/${variant}-base.otc`, base);
 const groups = leaders.map(i => parse(fonts[i].tables.get(tag)));
 const key = s => s.toString("base64");
 const entries = new Map();
@@ -38,15 +40,15 @@ for (const [i, g] of groups.entries()) {
     item.count++;
   }
 }
-// Keep the Type 2 bias at 1131. Large negative shortints fail on OTS 9.2.
+// The wide trials cross the bias threshold and exercise negative shortints.
 // Each INDEX entry costs 4 bytes. A call including endchar costs 3..5.
-const bias = 1131,
-  limit = 33899;
 const gain = ({ count, s }) => (count - 1) * s.length - 4 - count * 5;
 // At least two distinct CFFs must benefit, regardless of how many faces
 // reuse a table. Duplicate programs inside a CFF still count as calls.
 const candidates = [...entries.values()].filter(x => (x.mask & (x.mask - 1)) !== 0 && gain(x) > 0);
-assert(candidates.length >= limit);
+const limit = method === "dual64" ? 65535 : wide ? Math.ceil(candidates.length / 2) : 33899;
+const bias = wide ? 32768 : 1131;
+assert(limit >= 33899 && limit <= 65535);
 console.log(
   "candidates",
   candidates.length,
@@ -56,26 +58,35 @@ console.log(
 candidates.sort(
   method === "length" ? (a, b) => b.s.length - a.s.length : (a, b) => gain(b) - gain(a),
 );
-const dual = method === "dual";
 const selected = candidates.slice(0, dual ? 2 * limit : limit);
-assert.equal(selected.length, dual ? 2 * limit : limit);
-const slots = Array.from({ length: selected.length }, (_, i) => i);
+const capacity = dual ? 2 * limit : limit;
+assert(wide ? selected.length === candidates.length : selected.length === capacity);
+const slots = Array.from({ length: capacity }, (_, i) => i);
 if (method !== "length") {
   selected.sort((a, b) => b.count - a.count);
-  slots.sort((a, b) => Math.abs((a % limit) - bias) - Math.abs((b % limit) - bias));
+  // In the full-capacity stress test exercise both extreme operands in
+  // each pool as well as all compact operands. Pad unused slots with return.
+  const cost = i => {
+    const n = i % limit;
+    if (method === "dual64" && (n === 0 || n === limit - 1)) return 1132;
+    return Math.abs(n - bias);
+  };
+  slots.sort((a, b) => cost(a) - cost(b));
 }
-const shared = [];
-for (const [i, item] of selected.entries()) shared[slots[i]] = item.s;
-const ids = new Map(shared.map((s, i) => [key(s), i]));
-const programs = shared.map(s => {
+const ids = new Map();
+const programs = Array(capacity).fill(Buffer.from([11]));
+for (const [i, { s }] of selected.entries()) {
+  ids.set(key(s), slots[i]);
   const sub = Buffer.from(s);
   sub[sub.length - 1] = 11;
-  return sub;
-});
+  programs[slots[i]] = sub;
+}
 const subs = encode(programs.slice(0, limit));
 const globals = dual ? encode(programs.slice(limit)) : Buffer.alloc(0);
 console.log({
-  shared: shared.length,
+  shared: ids.size,
+  limit,
+  padding: capacity - ids.size,
   calls: selected.reduce((n, x) => n + x.count, 0),
   local: subs.length,
   global: globals.length,
@@ -219,6 +230,7 @@ for (let i = 0; i < fonts.length; i++) {
       const subrs = index(cff, offsets[0]);
       const top = index(cff, index(cff, cff[2]).end);
       const global = index(cff, index(cff, top.end).end);
+      assert.equal(subrs.items.length, limit);
       assert.equal(global.items.length, dual ? limit : 0);
       const cs = cff.readUInt32BE(groups[group].csField);
       assert.equal(cs, parts[group].cs);
