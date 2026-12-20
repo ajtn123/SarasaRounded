@@ -18,7 +18,7 @@ function writeCff(base, file, table) {
   fs.writeFileSync(file, FontIo.writeSfntOtf(sfnt));
 }
 
-function classify(cp) {
+export function classify(cp) {
   if ((cp >= 0x2500 && cp <= 0x259f) || (cp >= 0xe0b0 && cp <= 0xe0d7)) return 5;
   if (
     (cp >= 0xff61 && cp <= 0xff9f) ||
@@ -28,7 +28,17 @@ function classify(cp) {
   if (cp < 128 || /[\p{L}\p{M}\p{Nd}]/u.test(String.fromCodePoint(cp))) return 0;
   return 4;
 }
-export async function prepare({ base, family, weight, kanji, hangul, pass1, exclude, grouped }) {
+export async function prepare({
+  base,
+  family,
+  weight,
+  kanji,
+  hangul,
+  pass1,
+  exclude,
+  grouped,
+  fdByGid,
+}) {
   const f = await readFont(base);
   const profiles = getProfiles(f, family, weight);
   const cff = f.cff;
@@ -55,12 +65,19 @@ export async function prepare({ base, family, weight, kanji, hangul, pass1, excl
   const skip = [],
     sizes = profiles.map(() => 0),
     glyphs = order(f);
-  const hanStart = glyphs.length - count(kanji);
-  const hangulStart = hanStart - count(hangul);
-  assert(hangulStart > 0 && hanStart > hangulStart);
+  const hanStart = fdByGid ? 0 : glyphs.length - count(kanji);
+  const hangulStart = fdByGid ? 0 : hanStart - count(hangul);
+  if (fdByGid) assert.equal(fdByGid.length, glyphs.length);
+  else assert(hangulStart > 0 && hanStart > hangulStart);
   if (pass1) assert.equal(hangulStart, count(pass1));
   for (const [i, g] of glyphs.entries()) {
-    const fd = i >= hanStart ? 1 : i >= hangulStart ? 3 : (groups.get(g) ?? 0);
+    const fd = fdByGid
+      ? fdByGid[i]
+      : i >= hanStart
+        ? 1
+        : i >= hangulStart
+          ? 3
+          : (groups.get(g) ?? 0);
     cff.fdSelect.set(g, fd);
     sizes[fd]++;
     if (fd === 5) skip.push(i);
