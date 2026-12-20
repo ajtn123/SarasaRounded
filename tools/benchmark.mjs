@@ -8,6 +8,10 @@ import { publish } from "./release.mjs";
 
 /** Partition by face so that two children never write the same cache entry. */
 export async function runBenchmark(jobs) {
+  const workers = Number(process.env.BENCH_WORKERS ?? 2);
+  assert([2, 4].includes(workers), "BENCH_WORKERS must be 2 or 4");
+  const hints = process.env.HINT_JOBS ?? String(8 / workers);
+  console.log("Benchmark concurrency", { workers, hints });
   const start = performance.now();
   assert.equal(new Set(jobs.map(j => j.input)).size, jobs.length);
   const queue = jobs.slice();
@@ -18,7 +22,7 @@ export async function runBenchmark(jobs) {
       const child = spawn(process.execPath, [fileURLToPath(import.meta.url), JSON.stringify(job)], {
         stdio: "inherit",
         windowsHide: true,
-        env: { ...process.env, HINT_JOBS: process.env.HINT_JOBS ?? "4" },
+        env: { ...process.env, HINT_JOBS: hints },
       });
       const [code] = await once(child, "close");
       if (code !== 0) {
@@ -27,7 +31,7 @@ export async function runBenchmark(jobs) {
       }
     }
   }
-  const results = await Promise.allSettled([run(), run()]);
+  const results = await Promise.allSettled(Array.from({ length: workers }, run));
   for (const r of results) if (r.status === "rejected") throw r.reason;
   console.log("Benchmark completed", {
     faces: jobs.length,

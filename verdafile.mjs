@@ -409,6 +409,7 @@ phony("release", async t => {
 const benchmarks = {
   "bench-mono": [stem("Mono", "SC", "Regular")],
   "bench-pair": ["Mono", "Gothic"].map(f => stem(f, "SC", "Regular")),
+  "bench-quad": ["SC", "TC"].flatMap(r => ["Mono", "Gothic"].map(f => stem(f, r, "Regular"))),
   "bench-regular": config.subfamilyOrder.flatMap(r =>
     config.familyOrder.map(f => stem(f, r, "Regular")),
   ),

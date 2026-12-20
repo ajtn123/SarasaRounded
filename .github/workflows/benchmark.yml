@@ -9,15 +9,13 @@ name: BuildPulse font benchmark
         options:
           - mono-sc
           - pair-sc
+          - compare-4
           - all-18
         default: pair-sc
         required: true
 
 permissions:
   contents: read
-
-env:
-  HINT_JOBS: "4"
 
 jobs:
   x64:
@@ -62,6 +60,7 @@ jobs:
           case "$SCOPE" in
             mono-sc) target=bench-mono ;;
             pair-sc) target=bench-pair ;;
+            compare-4) target=bench-quad; export BENCH_WORKERS=4 ;;
             all-18) target=bench-regular ;;
             *) exit 2 ;;
           esac
@@ -71,10 +70,28 @@ jobs:
           test -n "$post"
           {
             echo "### $GITHUB_JOB / $SCOPE"
-            echo "| Tool setup (s) | Cold build (s) | Of which A+C after outlines (s) |"
-            echo "|---:|---:|---:|"
-            echo "| $SETUP_SECONDS | $elapsed | $post |"
+            echo "Tool setup ${SETUP_SECONDS}s, cold build ${elapsed}s"
+            echo "| Workers | A+C after outlines (s) |"
+            echo "|---:|---:|"
+            echo "| ${BENCH_WORKERS:-2} | $post |"
           } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$SCOPE" == compare-4 ]]; then
+            cat /sys/fs/cgroup/memory.peak || true
+            sha256sum build/benchmark/{A,C}/*.otf | tee "$RUNNER_TEMP/quad.sha256"
+            test "$(wc -l < "$RUNNER_TEMP/quad.sha256")" -eq 8
+            mv build/benchmark build/benchmark-quad
+          fi
+      - name: Repeat with two workers and verify identical files
+        if: inputs.scope == 'compare-4'
+        env:
+          BENCH_WORKERS: "2"
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v pnpm build bench-quad | tee "$RUNNER_TEMP/pair.log"
+          post=$(sed -nE 's/.*Benchmark completed .*seconds: ([0-9.]+).*/\1/p' "$RUNNER_TEMP/pair.log")
+          test -n "$post"
+          echo "| 2 | $post |" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum -c "$RUNNER_TEMP/quad.sha256"
       - name: Report disk and memory usage
         if: always()
         run: |

@@ -77,7 +77,11 @@ uv pip install --python build/hint/py/Scripts/python.exe afdko==5.0.1 fonttools=
 
 准备好 C 版环境后，运行 `pnpm build bench-pair` 测试 Mono 和 Gothic 的 SC Regular。也可用 `bench-mono` 只测 Mono SC，或用 `bench-regular` 测试全部 18 款 Regular 正体。先准备轮廓，再同时处理最多两款字体，每款依次生成 A 和 C。每个进程的 Hint 并发数默认是 4，可用 `HINT_JOBS` 覆盖。
 
+用 `pnpm build bench-quad` 测试 Mono 和 Gothic 的 SC、TC 四款 Regular。默认按 2 个进程、每进程 4 个 Hint 任务运行。设置 `BENCH_WORKERS=4` 可改为 4 个进程、每进程 2 个 Hint 任务。显式设置的 `HINT_JOBS` 优先。
+
 实验压缩器将重复的绘图指令提取为全局子程序。C 版先统一 CFF 编码。两个版本都逐字形验证，结果和缓存写入 `build/benchmark/`，不生成 OTC，也不写入 `out/`。日志里的 `Benchmark completed` 只统计准备好轮廓之后的耗时。复测时注意区分缓存命中和冷构建。
+
+工作流选择 `compare-4` 时，每台机器先跑 4 进程，再复用相同的轮廓跑 2 进程。两轮隔离发布缓存，并校验 8 个 OTF 的 SHA-256。比较时使用各轮的 `Benchmark completed` 耗时。
 
 在已接入 BuildPulse 的仓库中手动触发 `BuildPulse font benchmark` 工作流，选择 `pair-sc`、`mono-sc` 或 `all-18`。每次同时请求 x64 和 ARM64 两台 8 核机器，分别计入用量。摘要列出工具准备、含字体下载的冷构建、冷构建中轮廓准备完成后的 A+C 处理耗时。Linux ARM64 需要从源码编译 AFDKO，耗时计入工具准备。工作流不上传字体。
 
