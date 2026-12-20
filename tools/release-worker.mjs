@@ -1,11 +1,37 @@
 import fs from "node:fs";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { FontIo, Ot } from "ot-builder";
 
 import { parse, tag } from "./collection/cff.mjs";
 import { hint, prepare, verify } from "./font-hint.mjs";
 import { checkSubr } from "./verify-subr.mjs";
+
+/** Allow eight AFDKO processes, but at most four concurrent decoded font pairs. */
+async function withMemorySlot(fn) {
+  const dir = process.env.BENCH_SLOTS;
+  if (!dir) return fn();
+  const start = performance.now();
+  while (performance.now() - start < 600_000) {
+    for (let i = 0; i < 4; i++) {
+      const slot = path.join(dir, String(i));
+      try {
+        fs.mkdirSync(slot);
+      } catch (error) {
+        if (error.code === "EEXIST") continue;
+        throw error;
+      }
+      try {
+        return await fn();
+      } finally {
+        fs.rmdirSync(slot);
+      }
+    }
+    await delay(100);
+  }
+  throw new Error("Timed out waiting for a benchmark memory slot");
+}
 
 /** Group, hint and check one face inside the cache's temporary directory. */
 async function buildHinted(params) {
@@ -15,10 +41,12 @@ async function buildHinted(params) {
     exclude: path.join(params.dir, "exclude.txt"),
     raw: path.join(params.dir, "raw.otf"),
   };
-  if (options.variant === "C") await prepare(options);
-  global.gc?.();
+  await withMemorySlot(async () => {
+    if (options.variant === "C") await prepare(options);
+    global.gc?.();
+  });
   hint(options);
-  await verify(options);
+  await withMemorySlot(() => verify(options));
 }
 
 /**
@@ -46,9 +74,11 @@ const params = JSON.parse(json);
 if (action === "hint") {
   await buildHinted(params);
 } else if (action === "verify" || action === "canonical") {
-  if (action === "canonical") {
-    canonicalize(params.input, params.target);
-    global.gc?.();
-  }
-  await checkSubr(params.input, params.target);
+  await withMemorySlot(async () => {
+    if (action === "canonical") {
+      canonicalize(params.input, params.target);
+      global.gc?.();
+    }
+    await checkSubr(params.input, params.target);
+  });
 } else throw new Error(`Unknown release action ${action}`);

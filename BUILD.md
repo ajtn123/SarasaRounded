@@ -83,6 +83,8 @@ uv pip install --python build/hint/py/Scripts/python.exe afdko==5.0.1 fonttools=
 
 工作流选择 `compare-4` 时，每台机器先跑 4 进程，再复用相同的轮廓跑 2 进程。两轮隔离发布缓存，并校验 8 个 OTF 的 SHA-256。比较时使用各轮的 `Benchmark completed` 耗时。
 
+选择 `compare-8-arm` 只运行一台 ARM64 8 核机器，整个任务限时 50 分钟。使用 `bench-eight` 构建 SC、TC、HC、J 的 Mono 和 Gothic Regular。先用 8 进程各跑 1 个 Hint 任务，再用 4 进程各跑 2 个，比较 16 个 OTF 的 SHA-256。8 进程模式下，最多 4 个进程同时解码或校验字体，每个对应的 Node 子进程老生代上限为 5 GiB。该上限不包括原生内存和 AFDKO。
+
 在已接入 BuildPulse 的仓库中手动触发 `BuildPulse font benchmark` 工作流，选择 `pair-sc`、`mono-sc`、`compare-4` 或 `all-18`。每次同时请求 x64 和 ARM64 两台 8 核机器，分别计入用量。摘要列出工具准备、含字体下载的冷构建、冷构建中轮廓准备完成后的 A+C 处理耗时。Linux ARM64 需要从源码编译 AFDKO，耗时计入工具准备。工作流不上传字体。单独选择 `matrix-check` 可验证矩阵调度，只执行 `uname -m`。
 
 ## 增量缓存

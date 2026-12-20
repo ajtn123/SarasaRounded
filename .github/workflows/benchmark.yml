@@ -10,6 +10,7 @@ name: BuildPulse font benchmark
           - mono-sc
           - pair-sc
           - compare-4
+          - compare-8-arm
           - all-18
           - matrix-check
         default: pair-sc
@@ -31,7 +32,7 @@ jobs:
     steps:
       - run: uname -m
   x64:
-    if: inputs.scope != 'matrix-check'
+    if: inputs.scope != 'matrix-check' && inputs.scope != 'compare-8-arm'
     name: x64 / ${{ inputs.scope }}
     runs-on: bp-ubuntu-latest-x64-8x
     timeout-minutes: 360
@@ -74,6 +75,7 @@ jobs:
             mono-sc) target=bench-mono ;;
             pair-sc) target=bench-pair ;;
             compare-4) target=bench-quad; export BENCH_WORKERS=4 ;;
+            compare-8-arm) target=bench-eight; export BENCH_WORKERS=8 ;;
             all-18) target=bench-regular ;;
             *) exit 2 ;;
           esac
@@ -88,23 +90,23 @@ jobs:
             echo "|---:|---:|"
             echo "| ${BENCH_WORKERS:-2} | $post |"
           } >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$SCOPE" == compare-4 ]]; then
+          if [[ "$SCOPE" == compare-* ]]; then
             cat /sys/fs/cgroup/memory.peak || true
-            sha256sum build/benchmark/{A,C}/*.otf | tee "$RUNNER_TEMP/quad.sha256"
-            test "$(wc -l < "$RUNNER_TEMP/quad.sha256")" -eq 8
-            mv build/benchmark build/benchmark-quad
+            sha256sum build/benchmark/{A,C}/*.otf | tee "$RUNNER_TEMP/first.sha256"
+            test "$(wc -l < "$RUNNER_TEMP/first.sha256")" -eq "$((2 * BENCH_WORKERS))"
+            mv build/benchmark build/benchmark-first
+            echo "CONTROL_TARGET=$target" >> "$GITHUB_ENV"
+            echo "BENCH_WORKERS=$((BENCH_WORKERS / 2))" >> "$GITHUB_ENV"
           fi
-      - name: Repeat with two workers and verify identical files
-        if: inputs.scope == 'compare-4'
-        env:
-          BENCH_WORKERS: "2"
+      - name: Repeat with half as many workers and verify identical files
+        if: startsWith(inputs.scope, 'compare-')
         run: |
           set -euo pipefail
-          /usr/bin/time -v pnpm build bench-quad | tee "$RUNNER_TEMP/pair.log"
+          /usr/bin/time -v pnpm build "$CONTROL_TARGET" | tee "$RUNNER_TEMP/pair.log"
           post=$(sed -nE 's/.*Benchmark completed .*seconds: ([0-9.]+).*/\1/p' "$RUNNER_TEMP/pair.log")
           test -n "$post"
-          echo "| 2 | $post |" >> "$GITHUB_STEP_SUMMARY"
-          sha256sum -c "$RUNNER_TEMP/quad.sha256"
+          echo "| $BENCH_WORKERS | $post |" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum -c "$RUNNER_TEMP/first.sha256"
       - name: Report disk and memory usage
         if: always()
         run: |
@@ -119,5 +121,5 @@ jobs:
     if: inputs.scope != 'matrix-check'
     name: arm64 / ${{ inputs.scope }}
     runs-on: bp-ubuntu-latest-arm64-8x
-    timeout-minutes: 360
+    timeout-minutes: ${{ inputs.scope == 'compare-8-arm' && 50 || 360 }}
     steps: *benchmark-steps

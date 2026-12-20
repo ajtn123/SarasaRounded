@@ -69,7 +69,13 @@ function afdko() {
 function worker(action, params, env = process.env) {
   execFileSync(
     process.execPath,
-    ["--expose-gc", heap, "tools/release-worker.mjs", action, JSON.stringify(params)],
+    [
+      "--expose-gc",
+      env.BENCH_SLOTS ? "--max-old-space-size=5120" : heap,
+      "tools/release-worker.mjs",
+      action,
+      JSON.stringify(params),
+    ],
     { stdio: "inherit", env },
   );
 }
