@@ -53,7 +53,9 @@ export function parse(b) {
     assert(d.subarray(p + 5, p + 5 + op.length).equals(Buffer.from(op)));
     return d.byteOffset - b.byteOffset + p + 1;
   };
-  const cs = b.readUInt32BE(field(20, 17)),
+  const charsetField = field(26, 15),
+    csField = field(20, 17),
+    cs = b.readUInt32BE(csField),
     sel = field(14, 12, 37),
     fd = field(7, 12, 36);
   const strings = index(b, cs);
@@ -73,5 +75,5 @@ export function parse(b) {
   });
   assert.equal(end, b.length);
   for (const s of strings.items) assert.equal(s.at(-1), 14);
-  return { b, cs, fd, sel, strings, fds, privates };
+  return { b, cs, charsetField, csField, fd, sel, strings, fds, privates };
 }

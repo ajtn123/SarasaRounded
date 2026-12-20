@@ -1,5 +1,5 @@
 // Experimental nested CFF ranges for the 18 Regular upright faces.
-// node --max-old-space-size=8192 tools/otc-six.mjs A|C length|gain
+// node --max-old-space-size=8192 tools/otc-six.mjs A|C length|gain|dual
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
@@ -8,7 +8,7 @@ import { FontIo } from "ot-builder";
 import { baseline, dir, encode, index, layout, leaders, parse, tag } from "./otc-six-common.mjs";
 
 const [, , variant, method] = process.argv;
-assert(["A", "C"].includes(variant) && ["length", "gain"].includes(method));
+assert(["A", "C"].includes(variant) && ["length", "gain", "dual"].includes(method));
 const { fonts, bytes } = baseline();
 if (variant === "C") {
   const tables = leaders.map((i, n) => {
@@ -25,7 +25,7 @@ if (variant === "C") {
   for (const [i, n] of layout.entries()) fonts[i].tables.set(tag, tables[n]);
 }
 const base = variant === "A" ? bytes : FontIo.writeSfntTtc(fonts);
-fs.writeFileSync(`${dir}/${variant}-base.otc`, base);
+if (method !== "dual") fs.writeFileSync(`${dir}/${variant}-base.otc`, base);
 const groups = leaders.map(i => parse(fonts[i].tables.get(tag)));
 const key = s => s.toString("base64");
 const entries = new Map();
@@ -56,43 +56,45 @@ console.log(
 candidates.sort(
   method === "length" ? (a, b) => b.s.length - a.s.length : (a, b) => gain(b) - gain(a),
 );
-const selected = candidates.slice(0, limit);
-const slots = Array.from({ length: limit }, (_, i) => i);
-if (method === "gain") {
-  // Assign the 215 one-byte operands and then 2048 two-byte operands
-  // to the most frequent programs.
+const dual = method === "dual";
+const selected = candidates.slice(0, dual ? 2 * limit : limit);
+assert.equal(selected.length, dual ? 2 * limit : limit);
+const slots = Array.from({ length: selected.length }, (_, i) => i);
+if (method !== "length") {
   selected.sort((a, b) => b.count - a.count);
-  slots.sort((a, b) => Math.abs(a - bias) - Math.abs(b - bias));
+  slots.sort((a, b) => Math.abs((a % limit) - bias) - Math.abs((b % limit) - bias));
 }
 const shared = [];
 for (const [i, item] of selected.entries()) shared[slots[i]] = item.s;
-console.log(
-  "calls",
-  selected.reduce((n, x) => n + x.count, 0),
-);
 const ids = new Map(shared.map((s, i) => [key(s), i]));
-const subs = encode(
-  shared.map(s => {
-    const sub = Buffer.from(s);
-    sub[sub.length - 1] = 11;
-    return sub;
-  }),
-);
-console.log("candidates", candidates.length, "shared", shared.length, "pool", subs.length);
-function rewrite(g) {
+const programs = shared.map(s => {
+  const sub = Buffer.from(s);
+  sub[sub.length - 1] = 11;
+  return sub;
+});
+const subs = encode(programs.slice(0, limit));
+const globals = dual ? encode(programs.slice(limit)) : Buffer.alloc(0);
+console.log({
+  shared: shared.length,
+  calls: selected.reduce((n, x) => n + x.count, 0),
+  local: subs.length,
+  global: globals.length,
+});
+function rewrite(g, cs) {
   const calls = g.strings.items.map(s => {
     const i = ids.get(key(s));
     if (i === undefined) return s;
-    const v = i - bias;
-    if (Math.abs(v) <= 107) return Buffer.from([139 + v, 10, 14]);
+    const v = (i % limit) - bias;
+    const op = i >= limit ? 29 : 10;
+    if (Math.abs(v) <= 107) return Buffer.from([139 + v, op, 14]);
     if (Math.abs(v) <= 1131) {
       const m = Math.abs(v) - 108;
-      return Buffer.from([(v < 0 ? 251 : 247) + (m >> 8), m & 255, 10, 14]);
+      return Buffer.from([(v < 0 ? 251 : 247) + (m >> 8), m & 255, op, 14]);
     }
-    return Buffer.from([28, (v >> 8) & 255, v & 255, 10, 14]);
+    return Buffer.from([28, (v >> 8) & 255, v & 255, op, 14]);
   });
   const chars = encode(calls);
-  const delta = g.cs + chars.length - g.strings.end;
+  const delta = cs + chars.length - g.strings.end;
 
   const fds = g.fds.items.map(item => Buffer.from(item));
   const fdStart = g.b.readUInt32BE(g.fd) + delta;
@@ -108,30 +110,81 @@ function rewrite(g) {
     return bytes;
   });
   const bytes = Buffer.concat([
-    g.b.subarray(0, g.cs),
     chars,
     g.b.subarray(g.strings.end, g.b.readUInt32BE(g.fd)),
     encode(fds),
     ...privates,
   ]);
-  assert.equal(bytes.length, cursor);
-  for (const field of [g.fd, g.sel]) bytes.writeUInt32BE(g.b.readUInt32BE(field) + delta, field);
-  return { bytes, pointers };
+  assert.equal(bytes.length + cs, cursor);
+  return { bytes, pointers, delta, cs };
 }
-// Each prefix starts on a 4-byte boundary. Every private DICT points
-// forward to the same Local Subrs INDEX, just inside its own CFF range.
-const parts = groups.map(rewrite);
-let pool = 0;
-for (const part of parts) {
-  part.start = pool;
-  pool = (pool + part.bytes.length + 3) & ~3;
+// A CFF Global Subrs INDEX immediately follows its String INDEX.
+// Extend each String INDEX by one unreferenced SID covering the following
+// headers, so all six end at the very same Global Subrs INDEX.
+function dualLayout() {
+  const align = n => (n + 3) & ~3;
+  let end = 0;
+  const headers = groups.map(g => {
+    const top = index(g.b, index(g.b, g.b[2]).end);
+    const strings = index(g.b, top.end);
+    const charset = strings.end + 2;
+    assert.equal(g.b.readUInt32BE(g.charsetField), charset);
+    const suffix = encode([...strings.items, Buffer.alloc(0)]);
+    const bytes = Buffer.concat([g.b.subarray(0, top.end), suffix]);
+    const last = top.end + 3 + 4 * (strings.items.length + 1);
+    const start = end;
+    end += align(bytes.length + 1);
+    return { bytes, last, start, charset };
+  });
+  const globalStart = end;
+  end += globals.length;
+  const parts = headers.map(({ start, bytes, last, charset }, i) => {
+    const g = groups[i];
+    bytes.writeUInt32BE(bytes.readUInt32BE(last) + globalStart - start - bytes.length, last);
+    const pre = g.b.subarray(charset, g.cs);
+    bytes.writeUInt32BE(end - start, g.charsetField);
+    const part = rewrite(g, end - start + pre.length);
+    bytes.writeUInt32BE(part.cs, g.csField);
+    for (const field of [g.fd, g.sel])
+      bytes.writeUInt32BE(g.b.readUInt32BE(field) + part.delta, field);
+    const body = end;
+    end += pre.length + part.bytes.length;
+    return { ...part, start, body, pre };
+  });
+  const pool = end;
+  const data = Buffer.alloc(pool + subs.length);
+  globals.copy(data, globalStart);
+  subs.copy(data, pool);
+  for (const [i, { start, body, bytes, pointers, pre }] of parts.entries()) {
+    headers[i].bytes.copy(data, start);
+    pre.copy(data, body);
+    bytes.copy(data, body + pre.length);
+    for (const p of pointers) data.writeUInt32BE(pool - start - p.start, start + p.offset);
+  }
+  return { data, parts, pool };
 }
-const data = Buffer.alloc(pool + subs.length);
-subs.copy(data, pool);
-for (const { bytes, start, pointers } of parts) {
-  for (const p of pointers) bytes.writeUInt32BE(pool - start - p.start, p.offset);
-  bytes.copy(data, start);
+function localLayout() {
+  const parts = groups.map(g => rewrite(g, g.cs));
+  for (const [i, part] of parts.entries()) {
+    const g = groups[i];
+    part.bytes = Buffer.concat([g.b.subarray(0, g.cs), part.bytes]);
+    for (const field of [g.fd, g.sel])
+      part.bytes.writeUInt32BE(g.b.readUInt32BE(field) + part.delta, field);
+  }
+  let pool = 0;
+  for (const part of parts) {
+    part.start = pool;
+    pool = (pool + part.bytes.length + 3) & ~3;
+  }
+  const data = Buffer.alloc(pool + subs.length);
+  subs.copy(data, pool);
+  for (const { bytes, start, pointers } of parts) {
+    for (const p of pointers) bytes.writeUInt32BE(pool - start - p.start, p.offset);
+    bytes.copy(data, start);
+  }
+  return { data, parts, pool };
 }
+const { data, parts, pool } = dual ? dualLayout() : localLayout();
 const slices = fonts.map((f, i) => {
   const start = parts[layout[i]].start;
   const tables = new Map();
@@ -164,7 +217,12 @@ for (let i = 0; i < fonts.length; i++) {
       const offsets = parts[group].pointers.map(p => p.start + cff.readUInt32BE(p.offset));
       assert(offsets.every(x => x === pool - parts[group].start));
       const subrs = index(cff, offsets[0]);
-      const programs = index(cff, groups[group].cs);
+      const top = index(cff, index(cff, cff[2]).end);
+      const global = index(cff, index(cff, top.end).end);
+      assert.equal(global.items.length, dual ? limit : 0);
+      const cs = cff.readUInt32BE(groups[group].csField);
+      assert.equal(cs, parts[group].cs);
+      const programs = index(cff, cs);
       assert.equal(programs.items.length, groups[group].strings.items.length);
       assert.equal(subrs.end, cff.length);
       for (const [k, s] of programs.items.entries()) {
@@ -178,9 +236,9 @@ for (let i = 0; i < fonts.length; i++) {
               : s[0] <= 250
                 ? (s[0] - 247) * 256 + s[1] + 108
                 : -(s[0] - 251) * 256 - s[1] - 108;
-        assert.equal(s.at(-2), 10);
+        assert([10, 29].includes(s.at(-2)));
         assert.equal(s.at(-1), 14);
-        const sub = subrs.items[v + bias];
+        const sub = (s.at(-2) === 29 ? global : subrs).items[v + bias];
         assert.equal(sub.at(-1), 11);
         assert(sub.subarray(0, -1).equals(old.subarray(0, -1)));
       }
@@ -190,6 +248,6 @@ for (let i = 0; i < fonts.length; i++) {
 }
 
 assert.equal(sums.size, 6);
-const file = `${dir}/${variant}-${method === "gain" ? "shared" : "length"}.otc`;
+const file = `${dir}/${variant}-${method === "gain" ? "shared" : method}.otc`;
 fs.writeFileSync(file, result);
 console.log({ file, base: base.length, bytes: result.length, saved: base.length - result.length });
