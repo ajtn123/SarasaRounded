@@ -5,7 +5,7 @@ import { Ot } from "ot-builder";
 const { CodePageRange1: cp } = Ot.Os2;
 const pageBits = { jis: cp.CP932, gbk: cp.CP936, big5: cp.CP950, korean: cp.CP949 | cp.CP1361 };
 
-/** Add regional Windows code pages without changing Unicode coverage or inherited flags. */
+/** Add the shared Windows code pages without changing Unicode coverage or inherited flags. */
 export function setFontMetadata(font, codePages, names) {
   nameFont(font, names);
 

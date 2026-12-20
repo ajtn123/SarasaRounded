@@ -6,7 +6,8 @@ import { setFontMetadata } from "../make/pass1/metadata.mjs";
 
 const config = JSON.parse(fs.readFileSync("config.json"));
 const languages = { en_US: 1033, zh_CN: 2052, zh_TW: 1028, zh_HK: 3076, ja_JP: 1041, ko_KR: 1042 };
-const regional = { SC: 0x40000, TC: 0x100000, HC: 0x100000, CL: 0x100000, J: 0x20000, K: 0x280000 };
+// OS/2 bits 17–21 represent CP932, CP936, CP949, CP950 and CP1361.
+const cjkPages = 0x3e0000;
 
 test("all release faces localize their names and keep CP437 out of the Symbol bit", () => {
   for (const family of config.familyOrder)
@@ -20,7 +21,7 @@ test("all release faces localize their names and keep CP437 out of the Symbol bi
         };
         const naming = config.families[family].naming;
         const style = config.styles[key].name;
-        setFontMetadata(font, config.codePages[region], {
+        setFontMetadata(font, config.codePages, {
           languages: config.nameLanguages,
           naming,
           style,
@@ -40,7 +41,7 @@ test("all release faces localize their names and keep CP437 out of the Symbol bi
           records(6).map(r => r.value),
           [`${naming.en_US} ${region} ${style}`.replaceAll(" ", "-")],
         );
-        assert.equal(font.os2.ulCodePageRange1 >>> 0, regional[region] | 3);
+        assert.equal(font.os2.ulCodePageRange1 >>> 0, cjkPages | 3);
         assert.equal(font.os2.ulCodePageRange2 >>> 0, 0x80000004);
       }
 });

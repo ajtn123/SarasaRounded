@@ -361,14 +361,7 @@
     }
   },
   "nameLanguages": ["en_US", "zh_CN", "zh_TW", "zh_HK", "ja_JP", "ko_KR"],
-  "codePages": {
-    "SC": ["gbk"],
-    "TC": ["big5"],
-    "HC": ["big5"],
-    "J": ["jis"],
-    "K": ["korean"],
-    "CL": ["big5"]
-  },
+  "codePages": ["gbk", "big5", "jis", "korean"],
   "fontSources": {
     "shs": {
       "repo": "adobe-fonts/source-han-sans",
