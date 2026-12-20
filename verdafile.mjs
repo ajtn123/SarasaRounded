@@ -16,6 +16,17 @@ build.setJournal("build/.verda-build-journal");
 build.setSelfTracking();
 
 const config = JSON.parse(await fs.readFile("config.json", "utf8"));
+const modes = [
+  ["otf", "release"],
+  ["otf-a", "unhinted"],
+  ["otf-c", "release"],
+  ["otf-both", "both"],
+  ["otf-fast", "fast"],
+];
+async function outlineScripts(t) {
+  const files = await build.predefinedFuncs.FileList({ under: "make", pattern: "**/*.mjs" })(t);
+  return files.filter(f => !/(hint-profiles|subroutinize)\.mjs$/.test(f)).map(fu);
+}
 const sources = new Map();
 function sourceGoal(key, name) {
   const target = sourcePath(config, key, name);
@@ -129,9 +140,7 @@ function registerInter(style) {
         source,
         de(out.dir),
         fu("config.json"),
-        ...(await build.predefinedFuncs.FileList({ under: "make", pattern: "**/*.mjs" })(t)).map(
-          fu,
-        ),
+        ...(await outlineScripts(t)),
       );
       await build.actions.node("make/latin/round.mjs", {
         inter: true,
@@ -171,9 +180,7 @@ function registerStyle(family, region, weight, east, sharedPunct) {
           western,
           east.nonKanji,
           de(out.dir),
-          ...(await build.predefinedFuncs.FileList({ under: "make", pattern: "**/*.mjs" })(t)).map(
-            fu,
-          ),
+          ...(await outlineScripts(t)),
         );
         await build.actions.node(`make/punct/${block}.mjs`, {
           ...flags,
@@ -194,7 +201,7 @@ function registerStyle(family, region, weight, east, sharedPunct) {
 
       fu("config.json"),
       fu("package.json"),
-      ...(await build.predefinedFuncs.FileList({ under: "make", pattern: "**/*.mjs" })(t)).map(fu),
+      ...(await outlineScripts(t)),
     );
     const style = { ...flags, italize };
     const pass1 = `${dir}/${prefix}${weight}-pass1.otf`;
@@ -217,24 +224,36 @@ function registerStyle(family, region, weight, east, sharedPunct) {
       o: out.full,
     });
   });
-  const release = file(`out/OTF/SarasaRounded${label}${region}-${weight}.otf`, async (t, out) => {
-    const [input, script] = await t.need(fast, fu("make/pass2/subroutinize.mjs"), de(out.dir));
-    await build.actions.run(
-      process.execPath,
-      "--max-old-space-size=10240",
-      script.full,
-      input.full,
-      out.full,
-    );
+  const suffix = `${prefix}${weight}`;
+  const targets = { fast, punct };
+  for (const [key, variant] of [
+    ["release", "C"],
+    ["unhinted", "A"],
+  ]) {
+    targets[key] = phony(`otf-${variant.toLowerCase()}-${suffix}`, async t => {
+      const [input, kanji, hangul] = await t.need(fast, east.kanji, east.hangul);
+      const { publish } = await import("./tools/release.mjs");
+      await publish({
+        input: input.full,
+        kanji: kanji.full,
+        hangul: hangul.full,
+        family,
+        weight: config.styles[weight].uprightStyleMap ?? weight,
+        variant,
+      });
+    });
+  }
+  targets.both = phony(`otf-both-${suffix}`, async t => {
+    await t.need(targets.release);
+    await t.need(targets.unhinted);
   });
-
-  phony(`otf-fast-${prefix}${weight}`, async t => {
-    await t.need(fast);
-  });
-  phony(`otf-${prefix}${weight}`, async t => {
-    await t.need(release);
-  });
-  return { fast, release, punct };
+  for (const [mode, key] of modes) {
+    if (mode === "otf" || mode === "otf-fast")
+      phony(`${mode}-${suffix}`, async t => {
+        await t.need(targets[key]);
+      });
+  }
+  return targets;
 }
 const weights = config.styleOrder.filter(w => config.styles[w].rounding);
 const latinTargets = new Map(config.styleOrder.map(style => [style, registerLatin(style)]));
@@ -307,10 +326,11 @@ async function buildStyles(t, targets, key, slopes) {
   }
 }
 
-for (const [mode, key] of [
-  ["otf", "release"],
-  ["otf-fast", "fast"],
-]) {
+for (const [mode, key] of modes) {
+  phony(`${mode}-all-regions`, async t => {
+    for (const entries of regions.values())
+      for (const entry of entries) await buildStyles(t, Object.values(entry.styles), key, "both");
+  });
   for (const family of ["Mono", "Gothic", "Ui"]) {
     const name = family === "Mono" ? mode : `${mode}-${family === "Ui" ? "UI" : family}`;
     const byRegion = new Map();
