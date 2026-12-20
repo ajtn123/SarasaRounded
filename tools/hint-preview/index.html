@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sarasa Rounded · DirectWrite Hint 对比</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;background:#f3f6f6;color:#173142;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}
+  main{max-width:1580px;margin:auto;padding:28px 3vw}h1{font-size:26px;margin:0}header p{margin:6px 0 24px;color:#4e6371}
+  nav,footer{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px}select{font:inherit;border:1px solid #bacbcc;background:white;border-radius:6px;padding:5px 10px;margin-left:6px;color:inherit}
+  section{margin:18px 0;background:white;border:1px solid #dae4e6;border-radius:12px;overflow:auto;padding:18px}
+  article+article{border-top:1px solid #e5eded;padding-top:16px}article{padding-bottom:16px}
+  strong{position:sticky;left:0;display:inline-block;color:#006858;padding:0 8px}canvas{display:block;image-rendering:pixelated}
+  a{color:#006858}footer{font-size:14px}small{color:#506672;font-size:14px}button{font:inherit;color:inherit;padding:6px 16px;background:white;border:1px solid #bacbcc;border-radius:6px;cursor:pointer}
+</style>
+<main>
+  <header>
+    <h1>Sarasa Rounded SC Regular · Hint 对比</h1>
+    <p>Windows DirectWrite 采样 · 96 dpi · Natural 测量模式。放大时按原始像素显示，不重新排字。</p>
+  </header>
+  <nav>
+    <label>系列<select id="family"><option>Mono</option><option>Gothic</option></select></label>
+    <label>字号<select id="size"></select></label>
+    <label>对比<select id="pair"><option>ABC</option><option>AC</option><option>AB</option><option>BC</option></select></label>
+    <label>放大<select id="zoom"><option>1</option><option selected>2</option><option>4</option><option>8</option></select> ×</label>
+    <button id="reset">原始像素</button>
+  </nav>
+  <section id="rows"></section>
+  <footer><a id="small">10–14 px 原图</a><a id="large">16–24 px 原图</a><a href="pixels.csv">像素差异统计</a>
+    <small>样张按字符直接取字形，不展示编程连字替换。相同字体名的三个版本不宜同时安装。</small>
+  </footer>
+</main>
+<script>
+  const el=id=>document.getElementById(id);
+  const sizes=[10,11,12,13,14,16,18,20,24];
+  for(const v of sizes)el("size").add(new Option(v+" px",v,false,v===13));
+  const labels={A:"无 Hint",B:"Adobe 自动 Hint",C:"按字形分组 Hint"};
+  let sequence=0;
+  function render(){
+    const token=++sequence,f=el("family").value,size=+el("size").value,sm=size<16;
+    const h=(sm?14:24)+12,block=h*3+14,top=66+(sizes.indexOf(size)-(sm?0:5))*block+7;
+    el("small").href=f+"-10-14px.png";
+    el("large").href=f+"-16-24px.png";
+    const img=new Image();
+    img.onload=()=>{
+      if(token!==sequence)return;
+      const section=el("rows"),scroll=section.scrollLeft;
+      section.replaceChildren();
+      for(const v of el("pair").value){
+        const row=document.createElement("article"),label=document.createElement("strong"),c=document.createElement("canvas");
+        label.textContent=v+"　"+labels[v];
+        c.width=img.width-118;c.height=h;
+        c.getContext("2d").drawImage(img,104,top+"ABC".indexOf(v)*h,c.width,h,0,0,c.width,h);
+        const factor=+el("zoom").value/window.devicePixelRatio;
+        c.style.width=c.width*factor+"px";c.style.height=h*factor+"px";
+        row.append(label,c);section.append(row);
+      }
+      section.scrollLeft=scroll;
+    };
+    img.onerror=()=>el("rows").textContent="无法读取对比图，请确认 PNG 与此网页在同一目录。";
+    img.src=el(sm?"small":"large").href;
+  }
+  document.querySelector("nav").onchange=render;
+  el("reset").onclick=()=>{el("zoom").value="1";render()};
+  window.onresize=render;
+  render();
+</script>
+</html>
