@@ -1,56 +1,32 @@
 // Regular upright experiment only. Run scan before stats or building a group.
-import { createHash } from "node:crypto";
+
 import fs from "node:fs";
 
 import { readFont } from "../make/helpers/font-io.mjs";
 
+import { collapse, fingerprint } from "./otc-collapse.mjs";
+
 export const dir = "build/otc-trial";
-export const source = id =>
-  id === "C-GothicSC"
-    ? "build/hint/C/SarasaRoundedGothicSC-Regular.otf"
-    : id === "C-UISC"
-      ? `${dir}/UiHint/UISC.otf`
-      : `build/radius-180/OTF/SarasaRounded${id}-Regular.otf`;
+export function source(id) {
+  if (id === "C-GothicSC") return "build/hint/C/SarasaRoundedGothicSC-Regular.otf";
+  if (id === "C-UISC") return `${dir}/UiHint/UISC.otf`;
+  const folder = id.startsWith("Mono")
+    ? (process.env.OTC_MONO_DIR ?? "build/mono")
+    : "build/radius-180/OTF";
+  return `${folder}/SarasaRounded${id}-Regular.otf`;
+}
 export const keys = id => fs.readFileSync(`${dir}/${id}.txt`, "utf8").split("\n");
 
-// Give repeated outlines within one face distinct slots. They can have
-// different shaping behavior even when the drawing and advance match.
-export function fingerprint(font) {
-  const counts = new Map();
-  const rows = [];
-  for (const g of font.glyphs.decideOrder()) {
-    const h = createHash("sha256");
-    for (const c of g.geometry?.contours ?? []) {
-      const b = Buffer.allocUnsafe(4 + c.length * 17);
-      b.writeUInt32LE(c.length);
-      let offset = 4;
-      for (const p of c) {
-        b[offset++] = p.kind;
-        b.writeDoubleLE(p.x, offset);
-        b.writeDoubleLE(p.y, offset + 8);
-        offset += 16;
-      }
-      h.update(b);
-    }
-    if (font.cff.fdArray.length > 1) {
-      h.update(
-        JSON.stringify([font.cff.fdSelect.get(g), g.hints], (_, v) =>
-          v instanceof Set ? [...v] : v,
-        ),
-      );
-    }
-    const key = `${h.digest("base64url")}/${g.horizontal.end}`;
-    const i = counts.get(key) ?? 0;
-    counts.set(key, i + 1);
-    rows.push(`${key}/${i}`);
-  }
-
-  return rows;
+export async function load(id) {
+  const font = await readFont(source(id));
+  if (!id.startsWith("Mono")) return font;
+  console.log(id, "merged", collapse(font));
+  return font;
 }
 export async function scan(ids) {
   fs.mkdirSync(dir, { recursive: true });
   for (const id of ids) {
-    const rows = fingerprint(await readFont(source(id)));
+    const rows = fingerprint(await load(id));
     fs.writeFileSync(`${dir}/${id}.txt`, rows.join("\n"));
     console.log(id, rows.length);
   }

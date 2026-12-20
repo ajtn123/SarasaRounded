@@ -1,12 +1,16 @@
 // Run with node --expose-gc --max-old-space-size=12000 tools/otc-trial.mjs
 // followed by one line at a time, using existing upright Regular inputs.
+// Use current fast Mono OTFs in build/mono (or set OTC_MONO_DIR). The Inter
+// faces use the existing build/radius-180/OTF snapshot. Refresh scan and
+// all affected groups after changing the source fonts.
 //   scan
 //   stats
 //   SC GothicSC UISC
-//   China GothicSC UISC GothicTC UITC GothicHC UIHC
-//   JKCL GothicJ UIJ GothicK UIK GothicCL UICL
-//   MonoJK MonoJ MonoK
-//   pack
+//   China2 GothicSC UISC GothicTC UITC GothicHC UIHC
+//   JKCL2 GothicJ UIJ GothicK UIK GothicCL UICL
+//   MonoJK2 MonoJ MonoK
+//   MonoTCHC MonoTC MonoHC
+//   pack                    (builds the optimized collection)
 //   subr SC
 // Optional hinted sample using the two independent SC hint outputs:
 //   C-SC C-GothicSC C-UISC
@@ -17,10 +21,10 @@ import fs from "node:fs";
 
 import { FontIo, Ot } from "ot-builder";
 
-import { readFont } from "../make/helpers/font-io.mjs";
-
 import { sameShape } from "./font-hint.mjs";
-import { all, dir, fingerprint, scan, source, statsReport } from "./otc-stats.mjs";
+import { fingerprint } from "./otc-collapse.mjs";
+import { extendPairs, Runs } from "./otc-order.mjs";
+import { all, dir, load, scan, source, statsReport } from "./otc-stats.mjs";
 import { checkSubr } from "./verify-subr.mjs";
 
 const [label, ...ids] = process.argv.slice(2);
@@ -82,24 +86,27 @@ function pack() {
   }
   measure("direct", all, FontIo.writeSfntTtc(all.map(read)));
   const faces = new Map();
-  for (const group of ["SC", "China", "JKCL", "MonoJK"]) {
+  for (const group of ["China2", "JKCL2", "MonoJK2", "MonoTCHC"]) {
     const members = JSON.parse(fs.readFileSync(`${dir}/${group}.json`, "utf8"));
     const fonts = measure(group, members, fs.readFileSync(`${dir}/${group}.otc`));
-    if (group === "SC") continue;
     for (const [i, id] of members.entries()) {
       assert(!faces.has(id));
       faces.set(id, fonts[i]);
     }
   }
+  assert.deepEqual(
+    all.filter(id => !faces.has(id)),
+    ["MonoSC", "MonoCL"],
+  );
   for (const id of all) if (!faces.has(id)) faces.set(id, read(id));
   const result = FontIo.writeSfntTtc(all.map(id => faces.get(id)));
   const decoded = measure("shared", all, result);
   for (const [i, id] of all.entries())
     for (const [tag, b] of faces.get(id).tables)
       if (tag !== "head") assert(b.equals(decoded[i].tables.get(tag)), tag);
-  fs.writeFileSync(`${dir}/SarasaRounded-Regular.otc`, result);
+  fs.writeFileSync(`${dir}/SarasaRounded-Regular-optimized.otc`, result);
   fs.writeFileSync(
-    `${dir}/sizes.csv`,
+    `${dir}/sizes-optimized.csv`,
     ["group,faces,original,otc,saved,saved_pct", ...rows.map(row => row.join(","))].join("\n"),
   );
   console.table(rows);
@@ -107,15 +114,18 @@ function pack() {
 
 async function combine() {
   assert(ids.length > 1);
+
   const union = new Map();
+  const runs = new Runs();
   const groups = new Map();
   const faces = [];
   let first;
   for (const id of ids) {
-    const font = await readFont(source(id));
+    const font = await load(id);
     first ??= font;
     const glyphs = font.glyphs.decideOrder();
     const list = fingerprint(font);
+    runs.add(font, list);
     const dicts = f => f.cff.fdArray.map(fd => fd.privateDict);
     assert.deepEqual(dicts(first), dicts(font));
     assert.equal(glyphs.length, list.length);
@@ -128,7 +138,8 @@ async function combine() {
     console.log(id, union.size);
     assert(union.size <= 65535);
   }
-  const common = [...union.keys()];
+  const common = runs.arrange(union.keys());
+  assert.equal(common.length, union.size);
   const gid = new Map(common.map((key, i) => [key, i]));
   function check(font, sfnt, order) {
     const other = FontIo.readFont(sfnt, Ot.ListGlyphStoreFactory);
@@ -154,12 +165,17 @@ async function combine() {
       );
   }
   for (const id of ids) {
-    const font = first ?? (await readFont(source(id)));
+    const font = first ?? (await load(id));
     first = null;
     const old = font.glyphs.decideOrder();
     const list = fingerprint(font);
     assert.equal(list[0], common[0]);
-    const order = [...union.values()];
+    const order = common.map(k => union.get(k));
+    const used = new Set(list);
+    extendPairs(
+      font,
+      common.filter(key => !used.has(key)).map(key => union.get(key)),
+    );
     for (const [i, key] of list.entries()) order[gid.get(key)] = old.at(i);
     font.glyphs = Ot.ListGlyphStoreFactory.createStoreFromList(order);
     font.cff.topDict.cidCount = order.length;
