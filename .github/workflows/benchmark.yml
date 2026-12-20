@@ -16,18 +16,15 @@ name: BuildPulse font benchmark
 permissions:
   contents: read
 
+env:
+  HINT_JOBS: "4"
+
 jobs:
-  benchmark:
-    name: ${{ matrix.arch }} / ${{ inputs.scope }}
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [x64, arm64]
-    runs-on: bp-ubuntu-latest-${{ matrix.arch }}-8x
+  x64:
+    name: x64 / ${{ inputs.scope }}
+    runs-on: bp-ubuntu-latest-x64-8x
     timeout-minutes: 360
-    env:
-      HINT_JOBS: "4"
-    steps:
+    steps: &benchmark-steps
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -41,7 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           uname -m
-          test "$(node -p process.arch)" = "${{ matrix.arch }}"
+          test "$(node -p process.arch)" = "$GITHUB_JOB"
           lscpu
           nproc
           free -h
@@ -73,7 +70,7 @@ jobs:
           post=$(sed -nE 's/.*Benchmark completed .*seconds: ([0-9.]+).*/\1/p' "$RUNNER_TEMP/benchmark.log")
           test -n "$post"
           {
-            echo "### ${{ matrix.arch }} / $SCOPE"
+            echo "### $GITHUB_JOB / $SCOPE"
             echo "| Tool setup (s) | Cold build (s) | Of which A+C after outlines (s) |"
             echo "|---:|---:|---:|"
             echo "| $SETUP_SECONDS | $elapsed | $post |"
@@ -88,3 +85,8 @@ jobs:
           if test -r /sys/fs/cgroup/memory.peak; then
             echo "Cgroup peak memory in bytes $(cat /sys/fs/cgroup/memory.peak)"
           fi
+  arm64:
+    name: arm64 / ${{ inputs.scope }}
+    runs-on: bp-ubuntu-latest-arm64-8x
+    timeout-minutes: 360
+    steps: *benchmark-steps
