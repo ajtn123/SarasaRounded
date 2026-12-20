@@ -4,13 +4,14 @@ name: BuildPulse font benchmark
   workflow_dispatch:
     inputs:
       scope:
-        description: Regular upright faces to build in both A and C
+        description: Regular upright A+C benchmark or runner matrix check
         type: choice
         options:
           - mono-sc
           - pair-sc
           - compare-4
           - all-18
+          - matrix-check
         default: pair-sc
         required: true
 
@@ -18,7 +19,19 @@ permissions:
   contents: read
 
 jobs:
+  benchmark:
+    if: inputs.scope == 'matrix-check'
+    name: ${{ matrix.arch }} / ${{ inputs.scope }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    runs-on: bp-ubuntu-latest-${{ matrix.arch }}-8x
+    timeout-minutes: 2
+    steps:
+      - run: uname -m
   x64:
+    if: inputs.scope != 'matrix-check'
     name: x64 / ${{ inputs.scope }}
     runs-on: bp-ubuntu-latest-x64-8x
     timeout-minutes: 360
@@ -103,6 +116,7 @@ jobs:
             echo "Cgroup peak memory in bytes $(cat /sys/fs/cgroup/memory.peak)"
           fi
   arm64:
+    if: inputs.scope != 'matrix-check'
     name: arm64 / ${{ inputs.scope }}
     runs-on: bp-ubuntu-latest-arm64-8x
     timeout-minutes: 360
