@@ -41,17 +41,17 @@ pnpm test
 
 `pnpm release:fonts`、`pnpm build release-a` 和 `pnpm build release-c` 先准备轮廓，再按字体分配进程。每个进程依次处理同一款字体选中的版本。所有字体完成后，主进程按发布清单顺序逐个启动 OTC 打包和校验。单款 OTF 命令使用同一个快速 CFF 压缩器。
 
-- `release.workers` 默认最多 8 个字体进程。可以用 `RELEASE_WORKERS` 调低。队列启动时按可用内存和字体数量调整实际并发数，日志中的 `Release concurrency` 会列出实际参数。
-- `hint.jobs` 默认共 8 个 Hint 任务，按字体进程均分并向下取整，每进程至少 1 个。显式设置 `HINT_JOBS` 时，它表示每个进程的 Hint 任务数。
-- `release.memorySlots` 默认允许 4 个进程同时解码或校验轮廓。等待 AFDKO 完成时会释放名额。可用内存先预留 2 GiB，每个名额按 `release.parallelHeapMiB` 加 1 GiB 估算，至少保留 1 个名额。只有 1 个名额时串行处理，其他情况下字体进程数最多为名额的两倍。
-- 当进程数超过内存名额时，处理轮廓的 Node 子进程按 `release.parallelHeapMiB` 限制老生代，默认 5120 MiB。其余情况及独立的 OTC 打包进程使用 `release.workerHeapMiB`，默认 12288 MiB。堆上限不包含原生缓冲区及 Python 占用。
+- 队列启动时，先从可用内存中扣除 `release.reserveMiB`（默认 2048 MiB）。每款字体预留 5120 MiB 的 Node 老生代堆、1024 MiB 的原生开销和每个 Hint 任务 512 MiB，分别由 `parallelHeapMiB`、`nativeMiB`、`hintJobMiB` 配置。默认可用内存低于 8.5 GiB 时停止排队。原生开销和 Hint 内存为估算值，实际占用可能更高。
+- 同时处理的字体数受 `release.workers`、`release.memorySlots`（默认 4）、内存预算和字体总数约束。`RELEASE_WORKERS` 指定请求的进程数。每款字体占用一个名额直到完成。队列内的压缩和校验也使用 5120 MiB 堆上限。独立打包 OTC 时使用 `release.workerHeapMiB`（默认 12288 MiB）。
+- `hint.jobs` 默认共 8 个任务，按实际进程数均分并向下取整。`HINT_JOBS` 只能进一步限制每进程任务数。以日志中的 `Release concurrency` 为准。
+- 准备、AFDKO 和 Hint 校验分进程运行。各阶段的日志位于 `build/release/logs/`，包含 PID、退出状态和正常退出时的 Node 峰值 RSS。出现错误后队列停止分发新任务，等待已运行的任务结束，不自动重试。
 
-例如，在 PowerShell 中可用以下命令按最多 3 个进程、每进程 5 个 Hint 任务发布。环境变量仅影响当前会话，调整并发无需修改字体配置。
+在独立 PowerShell 会话中诊断 Gothic CL SemiBold Italic C 版，使用以下命令。该目标复用正常发布缓存，GitHub Actions 的 Isolated Gothic CL hint 工作流使用全新环境。
 
 ```powershell
-$env:RELEASE_WORKERS = "3"
-$env:HINT_JOBS = "5"
-pnpm release:fonts
+$env:RELEASE_WORKERS = "1"
+$env:HINT_JOBS = "1"
+pnpm build diagnose-hint
 ```
 
 ## 单款与局部构建
@@ -94,13 +94,13 @@ uv pip install --python build/hint/py/Scripts/python.exe afdko==5.0.1 fonttools=
 
 准备好 C 版环境后，运行 `pnpm build bench-pair` 测试 Mono 和 Gothic 的 SC Regular。也可用 `bench-mono` 只测 Mono SC，或用 `bench-regular` 测试全部 18 款 Regular 正体。先准备轮廓，再同时处理最多两款字体，每款依次生成 A 和 C。每个进程的 Hint 并发数默认是 4，可用 `HINT_JOBS` 覆盖。
 
-用 `pnpm build bench-quad` 测试 Mono 和 Gothic 的 SC、TC 四款 Regular。默认按 2 个进程、每进程 4 个 Hint 任务运行。设置 `BENCH_WORKERS=4` 可改为 4 个进程、每进程 2 个 Hint 任务。显式设置的 `HINT_JOBS` 优先。
+用 `pnpm build bench-quad` 测试 Mono 和 Gothic 的 SC、TC 四款 Regular。默认按 2 个进程、每进程 4 个 Hint 任务运行。设置 `BENCH_WORKERS=4` 可改为 4 个进程、每进程 2 个 Hint 任务。各项基准测试也受队列的内存和 Hint 总预算限制。
 
 基准和正式发布共用队列与快速压缩器，将重复的绘图指令提取为全局子程序。C 版先统一 CFF 编码。两个版本都逐字形验证。基准任务使用指定的并发数，结果和缓存写入 `build/benchmark/`，不生成 OTC，也不写入 `out/`。日志里的 `Benchmark completed` 只统计准备好轮廓之后的耗时。复测时注意区分缓存命中和冷构建。
 
 工作流选择 `compare-4` 时，每台机器先跑 4 进程，再复用相同的轮廓跑 2 进程。两轮隔离发布缓存，并校验 8 个 OTF 的 SHA-256。比较时使用各轮的 `Benchmark completed` 耗时。
 
-选择 `compare-8-arm` 只运行一台 ARM64 8 核机器，整个任务限时 50 分钟。使用 `bench-eight` 构建 SC、TC、HC、J 的 Mono 和 Gothic Regular。先用 8 进程各跑 1 个 Hint 任务，再用 4 进程各跑 2 个，比较 16 个 OTF 的 SHA-256。8 进程模式下，最多 4 个进程同时解码或校验字体，每个对应的 Node 子进程老生代上限为 5 GiB。该上限不包括原生内存和 AFDKO。
+选择 `compare-8-arm` 只运行一台 ARM64 8 核机器，整个任务限时 50 分钟。使用 `bench-eight` 构建 SC、TC、HC、J 的 Mono 和 Gothic Regular。比较两轮 16 个 OTF 的 SHA-256。第一轮请求 8 个进程，默认最多实际运行 4 个。第二轮请求第一轮实际进程数的一半。
 
 在已接入 BuildPulse 的仓库中手动触发 `BuildPulse font benchmark` 工作流，选择 `pair-sc`、`mono-sc`、`compare-4` 或 `all-18`。每次同时请求 x64 和 ARM64 两台 8 核机器，分别计入用量。摘要列出工具准备、含字体下载的冷构建、冷构建中轮廓准备完成后的 A+C 处理耗时。Linux ARM64 需要从源码编译 AFDKO，耗时计入工具准备。工作流不上传字体。单独选择 `matrix-check` 可验证矩阵调度，只执行 `uname -m`。
 

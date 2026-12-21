@@ -83,12 +83,14 @@ jobs:
           elapsed=$SECONDS
           post=$(sed -nE 's/.*Benchmark completed .*seconds: ([0-9.]+).*/\1/p' "$RUNNER_TEMP/benchmark.log")
           test -n "$post"
+          actual=$(sed -nE 's/.*Benchmark workers ([0-9]+) hints.*/\1/p' "$RUNNER_TEMP/benchmark.log")
+          test -n "$actual"
           {
             echo "### $GITHUB_JOB / $SCOPE"
             echo "Tool setup ${SETUP_SECONDS}s, cold build ${elapsed}s"
             echo "| Workers | A+C after outlines (s) |"
             echo "|---:|---:|"
-            echo "| ${BENCH_WORKERS:-2} | $post |"
+            echo "| $actual | $post |"
           } >> "$GITHUB_STEP_SUMMARY"
           if [[ "$SCOPE" == compare-* ]]; then
             cat /sys/fs/cgroup/memory.peak || true
@@ -96,7 +98,8 @@ jobs:
             test "$(wc -l < "$RUNNER_TEMP/first.sha256")" -eq "$((2 * BENCH_WORKERS))"
             mv build/benchmark build/benchmark-first
             echo "CONTROL_TARGET=$target" >> "$GITHUB_ENV"
-            echo "BENCH_WORKERS=$((BENCH_WORKERS / 2))" >> "$GITHUB_ENV"
+            test "$actual" -ge 2
+            echo "BENCH_WORKERS=$((actual / 2))" >> "$GITHUB_ENV"
           fi
       - name: Repeat with half as many workers and verify identical files
         if: startsWith(inputs.scope, 'compare-')
@@ -105,7 +108,9 @@ jobs:
           /usr/bin/time -v pnpm build "$CONTROL_TARGET" | tee "$RUNNER_TEMP/pair.log"
           post=$(sed -nE 's/.*Benchmark completed .*seconds: ([0-9.]+).*/\1/p' "$RUNNER_TEMP/pair.log")
           test -n "$post"
-          echo "| $BENCH_WORKERS | $post |" >> "$GITHUB_STEP_SUMMARY"
+          actual=$(sed -nE 's/.*Benchmark workers ([0-9]+) hints.*/\1/p' "$RUNNER_TEMP/pair.log")
+          test -n "$actual"
+          echo "| $actual | $post |" >> "$GITHUB_STEP_SUMMARY"
           sha256sum -c "$RUNNER_TEMP/first.sha256"
       - name: Report disk and memory usage
         if: always()
