@@ -1,10 +1,10 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
 const config = JSON.parse(fs.readFileSync("config.json", "utf8"));
-const heap = `--max-old-space-size=${config.release.workerHeapMiB}`;
+const heap = `--max-old-space-size=${process.env.FONT_QUEUE ? config.release.parallelHeapMiB : config.release.workerHeapMiB}`;
 const digest = data => createHash("sha256").update(data).digest("hex");
 const hashFile = file => digest(fs.readFileSync(file));
 const matches = (file, hash) => fs.existsSync(file) && hashFile(file) === hash;
@@ -66,17 +66,40 @@ function afdko() {
   return hintTool;
 }
 
+/** Keep a separate log for each attempt, including fatal exits without JS stacks. */
+function stage(action, file, args, env = process.env) {
+  const dir = "build/release/logs";
+  fs.mkdirSync(dir, { recursive: true });
+  const log = path.join(
+    dir,
+    [path.basename(file), action, Date.now(), process.pid, "log"].join("."),
+  );
+  const fd = fs.openSync(log, "wx");
+  console.log("[stage]", log);
+  try {
+    const result = spawnSync(process.execPath, ["--import", "./tools/stage-usage.mjs", ...args], {
+      env,
+      windowsHide: true,
+      stdio: ["ignore", fd, fd],
+    });
+    const { pid, status, signal } = result;
+    fs.writeSync(
+      fd,
+      `${JSON.stringify({ time: new Date(), pid, status, signal, error: result.error?.message })}\n`,
+    );
+    if (result.error) throw result.error;
+    if (status !== 0) throw new Error([action, "failed", signal ?? status, log].join(" "));
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 function worker(action, params, env = process.env) {
-  execFileSync(
-    process.execPath,
-    [
-      "--expose-gc",
-      env.FONT_SLOT_DIR ? `--max-old-space-size=${config.release.parallelHeapMiB}` : heap,
-      "tools/release-worker.mjs",
-      action,
-      JSON.stringify(params),
-    ],
-    { stdio: "inherit", env },
+  stage(
+    action,
+    params.base ?? params.input,
+    ["--expose-gc", heap, "tools/release-worker.mjs", action, JSON.stringify(params)],
+    env,
   );
 }
 
@@ -124,7 +147,21 @@ export function publish({
         hashFile("make/hint-profiles.mjs"),
       ],
       (out, dir) => {
-        worker("hint", { base: input, family, weight, variant, kanji, hangul, out, dir }, env);
+        const params = {
+          base: input,
+          family,
+          weight,
+          variant,
+          kanji,
+          hangul,
+          out,
+          grouped: path.join(dir, "grouped.otf"),
+          exclude: path.join(dir, "exclude.txt"),
+          raw: path.join(dir, "raw.otf"),
+        };
+        worker("prepare", params);
+        worker("hint", params, env);
+        worker("check-hint", params);
       },
     );
     input = hinted;
@@ -147,9 +184,7 @@ export function publish({
       hashFile("tools/verify-subr.mjs"),
     ],
     target => {
-      execFileSync(process.execPath, [heap, script, source, target, String(limit)], {
-        stdio: "inherit",
-      });
+      stage("compress", source, [heap, script, source, target, String(limit)]);
       worker("verify", { input, target });
     },
   );
@@ -205,11 +240,7 @@ export function publishCollection(job, files) {
     (target, dir) => {
       const manifest = path.join(dir, "members.json");
       fs.writeFileSync(manifest, JSON.stringify({ files, format: job.format, target, limit }));
-      execFileSync(
-        process.execPath,
-        ["--expose-gc", heap, "tools/collection-worker.mjs", manifest],
-        { stdio: "inherit" },
-      );
+      stage("collection", job.file, ["--expose-gc", heap, "tools/collection-worker.mjs", manifest]);
     },
   );
   install(file, path.join("out", job.file), hash);

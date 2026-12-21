@@ -372,6 +372,14 @@ function registerRelease(target, jobs) {
   });
 }
 registerRelease("release", plan);
+const diagnostic = plan.filter(
+  j =>
+    j.variant === "C" &&
+    j.format === "otf" &&
+    j.members[0] === stem("Gothic", "CL", "SemiBoldItalic"),
+);
+assert.equal(diagnostic.length, 1);
+registerRelease("diagnose-hint", diagnostic);
 for (const variant of config.release.variants) {
   registerRelease(
     `release-${variant.toLowerCase()}`,

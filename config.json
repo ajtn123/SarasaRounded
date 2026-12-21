@@ -10,6 +10,9 @@
     "workers": 8,
     "memorySlots": 4,
     "parallelHeapMiB": 5120,
+    "reserveMiB": 2048,
+    "nativeMiB": 1024,
+    "hintJobMiB": 512,
     "workerHeapMiB": 12288
   },
   "familyOrder": ["Gothic", "Ui", "Mono"],
