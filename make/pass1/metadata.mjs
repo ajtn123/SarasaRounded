@@ -52,13 +52,10 @@ export function setFontMetadata(font, codePages, names) {
 }
 
 /** Emit localized family names while keeping one English PostScript identity. */
-function nameFont(font, { languages, naming, region, style, copyright, version }) {
-  assert(
-    languages.includes("en_US") && new Set(languages).size === languages.length,
-    "Expected unique name languages including en_US",
-  );
+function nameFont(font, { naming, region, style, copyright, version }) {
+  assert(Object.hasOwn(naming, "en_US"), "Missing en_US PostScript family name");
   const recs = [];
-  for (const locale of languages) {
+  for (const locale of Object.keys(naming)) {
     assert(Object.hasOwn(langIDMap, locale) && naming[locale], `Missing family name for ${locale}`);
     createNameTuple(recs, langIDMap[locale], `${naming[locale]} ${region}`, style);
   }

@@ -120,6 +120,15 @@ export function hint({ variant, exclude, grouped, base, raw }) {
   if (variant === "C" && fs.statSync(exclude).size) args.push("--exclude-glyphs-file", exclude);
   args.push(variant === "C" ? grouped : base, "-o", raw);
   const result = spawnSync("otfautohint", args, { stdio: "inherit" });
+  console.error(
+    JSON.stringify({
+      tool: "otfautohint",
+      jobs,
+      pid: result.pid,
+      status: result.status,
+      signal: result.signal,
+    }),
+  );
   if (result.error) throw result.error;
   assert.equal(result.status, 0);
 }

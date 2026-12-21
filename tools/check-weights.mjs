@@ -36,7 +36,7 @@ async function inspect(style) {
       assert(modern?.geometry && modern === traditional, `${style} CL: ${pair}`);
     }
   }
-  for (const locale of config.nameLanguages) {
+  for (const locale of Object.keys(config.families.Mono.naming)) {
     assert.equal(
       font.name.records.find(r => r.languageID === langIDMap[locale] && r.nameID === 16)?.value,
       `${config.families.Mono.naming[locale]} ${region}`,

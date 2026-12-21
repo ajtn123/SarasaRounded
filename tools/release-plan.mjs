@@ -36,7 +36,15 @@ export function releasePlan(config) {
   assert(
     Number.isInteger(release.poolLimit) && release.poolLimit >= 1240 && release.poolLimit <= 33899,
   );
-  for (const key of ["workers", "memorySlots", "parallelHeapMiB", "workerHeapMiB"])
+  for (const key of [
+    "workers",
+    "memorySlots",
+    "reserveMiB",
+    "nativeMiB",
+    "hintJobMiB",
+    "parallelHeapMiB",
+    "workerHeapMiB",
+  ])
     assert(Number.isSafeInteger(release[key]) && release[key] > 0, `Invalid release.${key}`);
   assert(release.workers <= 8 && release.memorySlots <= 4, "Unsupported release concurrency");
   for (const family of familyOrder)

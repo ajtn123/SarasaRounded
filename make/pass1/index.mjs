@@ -70,7 +70,6 @@ async function pass(argv) {
   const restoreMerged = saveFeatureParams(main);
   const eastAsian = argv.subfamily === shanggu.region ? shanggu : shs;
   setFontMetadata(main, globalConfig.codePages, {
-    languages: globalConfig.nameLanguages,
     naming: globalConfig.families[argv.family].naming,
     region: argv.subfamily,
     style: globalConfig.styles[argv.style].name,

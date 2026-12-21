@@ -10,6 +10,9 @@
     "workers": 8,
     "memorySlots": 4,
     "parallelHeapMiB": 5120,
+    "reserveMiB": 2048,
+    "nativeMiB": 1024,
+    "hintJobMiB": 512,
     "workerHeapMiB": 12288
   },
   "familyOrder": ["Gothic", "Ui", "Mono"],
@@ -363,7 +366,6 @@
       }
     }
   },
-  "nameLanguages": ["en_US", "zh_CN", "zh_TW", "zh_HK", "ja_JP", "ko_KR"],
   "codePages": ["gbk", "big5", "jis", "korean"],
   "fontSources": {
     "shs": {
@@ -415,7 +417,7 @@
     },
     "inter": {
       "repo": "rsms/inter",
-      "copyright": "Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)",
+      "copyright": "Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter).",
       "tag": "v4.1",
       "url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
       "archiveSha256": "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e",
