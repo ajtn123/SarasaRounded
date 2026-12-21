@@ -372,6 +372,11 @@ function registerRelease(target, jobs) {
   });
 }
 registerRelease("release", plan);
+const samples = new Set([stem("Gothic", "CL", "SemiBoldItalic"), stem("Mono", "SC", "Regular")]);
+registerRelease(
+  "smoke-a",
+  plan.filter(j => j.variant === "A" && j.format === "otf" && samples.has(j.members[0])),
+);
 const diagnostic = plan.filter(
   j =>
     j.variant === "C" &&

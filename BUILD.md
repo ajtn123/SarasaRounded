@@ -25,7 +25,7 @@ pnpm test
 
 ## 配置与流程
 
-`nameLanguages` 控制所有区域写入的字体名称语言。保留 `en_US` 供 PostScript 名称使用。所有区域共用 `codePages`，其中 `gbk`、`big5`、`jis` 分别声明 CP936、CP950、CP932，`korean` 同时声明 CP949 和 CP1361。构建时还会追加 CP1252 和 CP437。这些标记不改变 Unicode 字符覆盖或地区字形。
+每个系列自动写入 `families.<系列>.naming` 中定义的全部语言。保留 `en_US` 供 PostScript 名称使用。所有区域共用 `codePages`，其中 `gbk`、`big5`、`jis` 分别声明 CP936、CP950、CP932，`korean` 同时声明 CP949 和 CP1361。构建时还会追加 CP1252 和 CP437。这些标记不改变 Unicode 字符覆盖或地区字形。
 
 - `config.json` 的 `familyOrder`、`subfamilyOrder`、`styleOrder` 决定成员和顺序。内部键 `Ui` 在文件名中写作 UI。版本来自 `package.json`。
 - `fontSources` 固定来源、版本、文件和校验信息。用 `pnpm sources:check` 检查上游，`pnpm sources:update` 更新。CL 仅用无后缀尚古，其他区域共用思源黑体 Super OTC。

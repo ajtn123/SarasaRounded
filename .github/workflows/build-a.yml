@@ -1,0 +1,109 @@
+name: Build unhinted fonts
+"on":
+  workflow_dispatch:
+  push:
+    branches: [codex/isolate-hint]
+    paths: [".github/workflows/build-a.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: unhinted-fonts
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - name: Prepare tools
+        run: &setup |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libarchive-tools
+          npm install --global pnpm@10
+          pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      - name: Build two unhinted OTFs and check names
+        env:
+          RELEASE_WORKERS: "2"
+          HINT_JOBS: "1"
+        run: |
+          set -euo pipefail
+          pnpm build smoke-a
+          test -s out/OTF-A/SarasaRoundedGothicCL-SemiBoldItalic.otf
+          test -s out/OTF-A/SarasaRoundedMonoSC-Regular.otf
+          pnpm check:weights SC out/OTF-A Regular
+          node tools/check-release-names.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: sample-logs
+          path: build/release/logs
+          retention-days: 3
+  build:
+    needs: test
+    runs-on: bp-ubuntu-latest-x64-8x
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - name: Prepare tools
+        run: *setup
+      - name: Build and verify A
+        env:
+          RELEASE_WORKERS: "4"
+          HINT_JOBS: "1"
+        run: |
+          set -euo pipefail
+          pnpm build release-a
+          node tools/check-release-names.mjs --all
+          cd out
+          find OTF-A OTC-A -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" -eq 209
+          du -sh OTF-A OTC-A/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SarasaRounded-A-OTF
+          path: out/OTF-A/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SarasaRounded-A-OTC-family
+          path: out/OTC-A/family/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SarasaRounded-A-OTC-style
+          path: out/OTC-A/style/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SarasaRounded-A-OTC-all
+          path: out/OTC-A/SarasaRounded.otc
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SarasaRounded-A-diagnostics
+          path: |
+            out/SHA256SUMS
+            build/release/logs/
+          retention-days: 7
