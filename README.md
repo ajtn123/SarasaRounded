@@ -5,7 +5,7 @@
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
 > [!CAUTION]
-> The full build almost broke my laptop (maybe it already did), thus i cannot provide a release build. Try at your own risk.
+> The full build is resource-intensive. Prebuilt A fonts are available in [Releases](https://github.com/ajtn123/SarasaRounded/releases).
 
 Sarasa Rounded is a rounded typeface for Chinese, Japanese, Korean and Latin text, based on [Sarasa Gothic](https://github.com/be5invis/Sarasa-Gothic). The curves at stroke ends and junctions are tuned for each weight.
 

@@ -1,6 +1,9 @@
 name: Build fonts
 
 "on":
+  push:
+    branches: [main]
+    paths: [.github/workflows/build-fonts.yml]
   workflow_dispatch:
     inputs:
       variant:
@@ -20,20 +23,22 @@ permissions:
   actions: read
 
 concurrency:
-  group: build-fonts-${{ inputs.variant }}
+  group: build-fonts-${{ github.event_name == 'push' && 'C' || inputs.variant }}
   cancel-in-progress: false
 
 jobs:
   build:
-    name: Build ${{ inputs.variant }} on ARM64
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'ci: pack artifacts as 7z and start clean C build'
+    name: Build ${{ github.event_name == 'push' && 'C' || inputs.variant }} on ARM64
     runs-on: bp-ubuntu-latest-arm64-8x
     timeout-minutes: 360
     env:
-      VARIANT: ${{ inputs.variant }}
+      VARIANT: ${{ github.event_name == 'push' && 'C' || inputs.variant }}
       RELEASE_WORKERS: "4"
       HINT_JOBS: "1"
-      OTF_DIR: ${{ inputs.variant == 'A' && 'OTF-A' || 'OTF' }}
-      OTC_DIR: ${{ inputs.variant == 'A' && 'OTC-A' || 'OTC' }}
+      OTF_DIR: ${{ github.event_name == 'workflow_dispatch' && inputs.variant == 'A' && 'OTF-A' || 'OTF' }}
+      OTC_DIR: ${{ github.event_name == 'workflow_dispatch' && inputs.variant == 'A' && 'OTC-A' || 'OTC' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -49,15 +54,17 @@ jobs:
           free -h
           df -h .
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libarchive-tools time
+          sudo apt-get install -y --no-install-recommends libarchive-tools time 7zip
+          sevenzip=$(command -v 7z || command -v 7zz)
+          echo "SEVENZIP=$sevenzip" >> "$GITHUB_ENV"
           npm install --global pnpm@10
           pnpm install --frozen-lockfile
       - uses: actions/setup-python@v7.1.0
-        if: inputs.variant == 'C'
+        if: env.VARIANT == 'C'
         with:
           python-version: "3.13"
       - name: Prepare C hinting tools
-        if: inputs.variant == 'C'
+        if: env.VARIANT == 'C'
         run: |
           set -euo pipefail
           sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build uuid-dev
@@ -67,28 +74,40 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - name: Prepare shared outline inputs
-        if: inputs.outline_run_id == ''
+        if: github.event_name == 'push' || inputs.outline_run_id == ''
         run: pnpm build release-inputs
       - uses: actions/download-artifact@v8.0.2
-        if: inputs.outline_run_id != ''
+        if: github.event_name == 'workflow_dispatch' && inputs.outline_run_id != ''
         with:
-          name: SarasaRounded-release-inputs
+          name: SarasaRounded-release-inputs.7z
           run-id: ${{ inputs.outline_run_id }}
           github-token: ${{ github.token }}
-          path: build
-      - uses: actions/upload-artifact@v7.0.2
-        if: inputs.outline_run_id == ''
-        with:
-          name: SarasaRounded-release-inputs
-          path: |
-            build/release-inputs.json
-            build/mono/SarasaRounded*.otf
-            build/inter/OTF/SarasaRounded*.otf
-            build/kanji-rounded/*.otf
+          path: downloaded-inputs
+          skip-decompress: true
+      - name: Extract shared outline inputs
+        if: github.event_name == 'workflow_dispatch' && inputs.outline_run_id != ''
+        run: |
+          "$SEVENZIP" x -y downloaded-inputs/SarasaRounded-release-inputs.7z
+      - name: Pack shared outline inputs
+        if: github.event_name == 'push' || inputs.outline_run_id == ''
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          "$SEVENZIP" a -t7z -mx=7 -mmt=4 artifacts/SarasaRounded-release-inputs.7z \
+            build/release-inputs.json \
+            build/mono/SarasaRounded*.otf \
+            build/inter/OTF/SarasaRounded*.otf \
+            build/kanji-rounded/*.otf \
             build/hangul-rounded/*.otf
+          "$SEVENZIP" t artifacts/SarasaRounded-release-inputs.7z
+      - uses: actions/upload-artifact@v7.0.2
+        if: github.event_name == 'push' || inputs.outline_run_id == ''
+        with:
+          path: artifacts/SarasaRounded-release-inputs.7z
           if-no-files-found: error
           retention-days: 7
-          compression-level: 1
+          archive: false
+          compression-level: 0
       - name: Build and verify all fonts
         run: |
           set -euo pipefail
@@ -98,34 +117,51 @@ jobs:
           find "$OTF_DIR" "$OTC_DIR" -type f \( -name '*.otf' -o -name '*.otc' \) -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
           test "$(wc -l < SHA256SUMS)" -eq 209
           du -sh "$OTF_DIR" "$OTC_DIR"/*
+      - name: Pack verified fonts as 7z
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          pack() {
+            local name="$1" dir="$2"
+            shift 2
+            (
+              cd "$dir"
+              "$SEVENZIP" a -t7z -mx=7 -mmt=4 "$GITHUB_WORKSPACE/artifacts/SarasaRounded-$VARIANT-$name.7z" "$@"
+            )
+            "$SEVENZIP" t "artifacts/SarasaRounded-$VARIANT-$name.7z"
+          }
+          pack OTF "out/$OTF_DIR" '*.otf'
+          pack OTC-family "out/$OTC_DIR/family" '*.otc'
+          pack OTC-style "out/$OTC_DIR/style" '*.otc'
+          pack OTC-all "out/$OTC_DIR" SarasaRounded.otc
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: SarasaRounded-${{ inputs.variant }}-OTF
-          path: out/${{ env.OTF_DIR }}/
+          path: artifacts/SarasaRounded-${{ env.VARIANT }}-OTF.7z
           if-no-files-found: error
           retention-days: 7
-          compression-level: 1
+          archive: false
+          compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: SarasaRounded-${{ inputs.variant }}-OTC-family
-          path: out/${{ env.OTC_DIR }}/family/
+          path: artifacts/SarasaRounded-${{ env.VARIANT }}-OTC-family.7z
           if-no-files-found: error
           retention-days: 7
-          compression-level: 1
+          archive: false
+          compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: SarasaRounded-${{ inputs.variant }}-OTC-style
-          path: out/${{ env.OTC_DIR }}/style/
+          path: artifacts/SarasaRounded-${{ env.VARIANT }}-OTC-style.7z
           if-no-files-found: error
           retention-days: 7
-          compression-level: 1
+          archive: false
+          compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: SarasaRounded-${{ inputs.variant }}-OTC-all
-          path: out/${{ env.OTC_DIR }}/SarasaRounded.otc
+          path: artifacts/SarasaRounded-${{ env.VARIANT }}-OTC-all.7z
           if-no-files-found: error
           retention-days: 7
-          compression-level: 1
+          archive: false
+          compression-level: 0
       - name: Report resource usage
         if: always()
         run: |
@@ -135,11 +171,24 @@ jobs:
           if test -r /sys/fs/cgroup/memory.peak; then
             cat /sys/fs/cgroup/memory.peak
           fi
+      - name: Pack diagnostics
+        if: always()
+        run: |
+          set -euo pipefail
+          test -n "${SEVENZIP:-}" || exit 0
+          mkdir -p artifacts
+          paths=()
+          if test -f out/SHA256SUMS; then paths+=(out/SHA256SUMS); fi
+          if test -d build/release/logs; then paths+=(build/release/logs); fi
+          if (( ${#paths[@]} )); then
+            "$SEVENZIP" a -t7z -mx=7 -mmt=4 "artifacts/SarasaRounded-$VARIANT-diagnostics.7z" "${paths[@]}"
+            "$SEVENZIP" t "artifacts/SarasaRounded-$VARIANT-diagnostics.7z"
+          fi
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: SarasaRounded-${{ inputs.variant }}-diagnostics
-          path: |
-            out/SHA256SUMS
-            build/release/logs/
+          path: artifacts/SarasaRounded-${{ env.VARIANT }}-diagnostics.7z
           retention-days: 7
+          if-no-files-found: warn
+          archive: false
+          compression-level: 0
