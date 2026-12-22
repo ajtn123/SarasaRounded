@@ -372,6 +372,14 @@ function registerRelease(target, jobs) {
   });
 }
 registerRelease("release", plan);
+// Prepare the common, unhinted inputs once, independently of hinting.
+phony("release-inputs", async t => {
+  const { writeReleaseInputs } = await import("./tools/release-inputs.mjs");
+  const ids = [...new Set(plan.flatMap(job => job.members))];
+  const inputs = [];
+  for (const id of ids) inputs.push([id, await members.get(id).inputs(t)]);
+  writeReleaseInputs(inputs);
+});
 const samples = new Set([stem("Gothic", "CL", "SemiBoldItalic"), stem("Mono", "SC", "Regular")]);
 registerRelease(
   "smoke-a",

@@ -25,7 +25,7 @@ pnpm test
 
 ## 远程构建
 
-在 GitHub Actions 的 **Build fonts** 工作流中手动运行（`workflow_dispatch`），选择 `A`（无 Hint）或 `C`（分组 Hint）。工作流使用 `bp-ubuntu-latest-arm64-8x`，只对 C 安装 AFDKO，运行 lint 和测试，通过后构建所选版本的全部 209 个字体文件。成功时分别上传 OTF、family OTC、style OTC 和总集合，另有校验和及诊断日志，保留 7 天；不自动发布 Release。
+在 GitHub Actions 的 **Build fonts** 工作流中手动运行（`workflow_dispatch`），选择 `A`（无 Hint）或 `C`（分组 Hint）。工作流使用 `bp-ubuntu-latest-arm64-8x`，只对 C 安装 AFDKO，运行 lint 和测试，通过后构建所选版本的全部 209 个字体文件。轮廓准备完成后先上传 `SarasaRounded-release-inputs`（未 Hint、未子程序化的 OTF、汉字/韩文子集和带 SHA-256 的输入清单），再构建并上传 OTF、family OTC、style OTC、总集合及诊断文件，保留 7 天。留空 `outline_run_id` 为冷构建；填写已有中间产物的运行 ID 时复用其轮廓，验证来源配置、构建代码和文件哈希，不匹配则停止。常规构建不自动发布 Release。
 
 **Update font sources** 工作流每周一检查上游字体版本，也支持手动执行。它运行 `pnpm sources:update`，校验后仅在 `config.json` 有变更且 lint、测试通过时创建或更新 `automation/update-font-sources` 分支的 PR，不自动合并或构建。需启用仓库 Settings → Actions → General 中的 Allow GitHub Actions to create and approve pull requests。
 

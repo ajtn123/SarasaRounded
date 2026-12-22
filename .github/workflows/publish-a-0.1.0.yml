@@ -1,0 +1,126 @@
+name: Publish 0.1.0 A and start C
+
+"on":
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-a-0.1.0.yml]
+
+permissions: {}
+
+jobs:
+  release:
+    if: >-
+      github.event.head_commit.message == 'ci: retain shared font inputs and publish 0.1.0 A'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      A_RUN: "50987661705"
+      A_SHA: "3ea9d356c820f20e0d9d0ca45140501ae323b074"
+      TAG: v0.1.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.A_SHA }}
+          persist-credentials: false
+      - name: Verify original run and package release fonts
+        run: |
+          set -euo pipefail
+          test "$(gh run view "$A_RUN" --json conclusion --jq .conclusion)" = success
+          test "$(gh run view "$A_RUN" --json headSha --jq .headSha)" = "$A_SHA"
+          df -h .
+          python3 - <<'PY'
+          import hashlib
+          import os
+          import shutil
+          import subprocess
+          import zipfile
+          from pathlib import Path
+
+          run = os.environ["A_RUN"]
+          root = Path("release-work")
+          root.mkdir()
+          assets = root / "assets"
+          assets.mkdir()
+
+          def download(name, dest):
+              subprocess.run(["gh", "run", "download", run, "--name", f"SarasaRounded-A-{name}", "--dir", str(dest)], check=True)
+
+          def digest(file):
+              with file.open("rb") as f:
+                  return hashlib.file_digest(f, "sha256").hexdigest()
+
+          diag = root / "diagnostics"
+          download("diagnostics", diag)
+          sums = diag / "out" / "SHA256SUMS"
+          expected = {name: h for h, name in (line.split("  ", 1) for line in sums.read_text().splitlines())}
+          assert len(expected) == 209, len(expected)
+          shutil.copyfile(sums, assets / "SHA256SUMS-A.txt")
+          seen = set()
+          families = ("Gothic", "UI", "Mono")
+
+          def pack(name, files, prefix):
+              with zipfile.ZipFile(assets / f"SarasaRounded-A-{name}.zip", "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
+                  archive.write("LICENSE", "LICENSE")
+                  for file in sorted(files):
+                      key = f"{prefix}/{file.name}"
+                      assert key not in seen and digest(file) == expected[key], key
+                      seen.add(key)
+                      archive.write(file, key)
+              assert (assets / f"SarasaRounded-A-{name}.zip").stat().st_size < 2**31
+
+          for name, prefix, ext, count in (
+              ("OTF", "OTF-A", ".otf", 180),
+              ("OTC-family", "OTC-A/family", ".otc", 18),
+              ("OTC-style", "OTC-A/style", ".otc", 10),
+              ("OTC-all", "OTC-A", ".otc", 1),
+          ):
+              dest = root / name
+              download(name, dest)
+              files = [x for x in dest.rglob(f"*{ext}") if x.is_file()]
+              assert len(files) == count, (name, len(files))
+              if name in ("OTF", "OTC-family"):
+                  for family in families:
+                      chosen = [f for f in files if f.name.startswith(f"SarasaRounded{family}")]
+                      assert len(chosen) == count // len(families), (family, len(chosen))
+                      pack(f"{name}-{family}", chosen, prefix)
+              else:
+                  pack(name, files, prefix)
+              shutil.rmtree(dest)
+          assert seen == set(expected), (seen - set(expected), set(expected) - seen)
+          print("Verified all", len(seen), "fonts")
+          with (assets / "SHA256SUMS-A-assets.txt").open("w") as sums_out:
+              for file in sorted(assets.glob("*.zip")):
+                  sums_out.write(f"{digest(file)}  {file.name}\n")
+          PY
+      - name: Publish verified A release
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" --target "$A_SHA" --title "Sarasa Rounded 0.1.0 (A)" --draft --notes "Initial unhinted A edition (180 faces). Choose one packaging format per face: standalone OTF, family OTC, style OTC, or all-in-one OTC. C edition is not yet included. All 209 font files passed the build verification. Includes the SIL Open Font License and SHA-256 checksums."
+          gh release upload "$TAG" release-work/assets/*
+          gh release view "$TAG" --json assets > release-work/uploaded.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("release-work")
+          expected = {f.name: f.stat().st_size for f in (root / "assets").iterdir()}
+          actual = {a["name"]: a["size"] for a in json.loads((root / "uploaded.json").read_text())["assets"]}
+          assert actual == expected, (actual, expected)
+          PY
+          gh release edit "$TAG" --draft=false
+          gh release view "$TAG" --json url,isDraft,assets
+  start-c:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Start requested clean C build
+        run: gh workflow run build-fonts.yml --ref main -f variant=C

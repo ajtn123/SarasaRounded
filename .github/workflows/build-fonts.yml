@@ -9,9 +9,15 @@ name: Build fonts
         options: [A, C]
         default: A
         required: true
+      outline_run_id:
+        description: Optional run ID with matching release-inputs artifact (leave empty for a fresh build)
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: build-fonts-${{ inputs.variant }}
@@ -60,15 +66,33 @@ jobs:
           build/hint/py/bin/python -c 'import afdko._internal'
       - run: pnpm lint
       - run: pnpm test
+      - name: Prepare shared outline inputs
+        if: inputs.outline_run_id == ''
+        run: pnpm build release-inputs
+      - uses: actions/download-artifact@v4
+        if: inputs.outline_run_id != ''
+        with:
+          name: SarasaRounded-release-inputs
+          run-id: ${{ inputs.outline_run_id }}
+          github-token: ${{ github.token }}
+          path: build
+      - uses: actions/upload-artifact@v4
+        if: inputs.outline_run_id == ''
+        with:
+          name: SarasaRounded-release-inputs
+          path: |
+            build/release-inputs.json
+            build/mono/SarasaRounded*.otf
+            build/inter/OTF/SarasaRounded*.otf
+            build/kanji-rounded/*.otf
+            build/hangul-rounded/*.otf
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
       - name: Build and verify all fonts
         run: |
           set -euo pipefail
-          case "$VARIANT" in
-            A) target=release-a ;;
-            C) target=release-c ;;
-            *) exit 2 ;;
-          esac
-          /usr/bin/time -v pnpm build "$target"
+          /usr/bin/time -v node tools/release-inputs.mjs "$VARIANT"
           node tools/check-release-names.mjs --all --variant "$VARIANT"
           cd out
           find "$OTF_DIR" "$OTC_DIR" -type f \( -name '*.otf' -o -name '*.otc' \) -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
