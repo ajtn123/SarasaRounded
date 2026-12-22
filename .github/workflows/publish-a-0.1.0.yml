@@ -1,16 +1,22 @@
 name: Publish 0.1.0 A and start C
 
 "on":
-  push:
-    branches: [main]
-    paths: [.github/workflows/publish-a-0.1.0.yml]
+  workflow_dispatch:
+    inputs:
+      use_release_token:
+        description: Use the repository's SARASA_RELEASE_TOKEN secret (requires Contents and Actions write)
+        type: boolean
+        default: false
 
 permissions: {}
 
+concurrency:
+  group: publish-a-0.1.0
+  cancel-in-progress: false
+
 jobs:
   release:
-    if: >-
-      github.event.head_commit.message == 'ci: retain shared font inputs and publish 0.1.0 A'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -97,8 +103,15 @@ jobs:
                   sums_out.write(f"{digest(file)}  {file.name}\n")
           PY
       - name: Publish verified A release
+        env:
+          USE_RELEASE_TOKEN: ${{ inputs.use_release_token }}
+          SARASA_RELEASE_TOKEN: ${{ inputs.use_release_token && secrets.SARASA_RELEASE_TOKEN || '' }}
         run: |
           set -euo pipefail
+          if [[ "$USE_RELEASE_TOKEN" == true ]]; then
+            test -n "$SARASA_RELEASE_TOKEN" || { echo "SARASA_RELEASE_TOKEN is missing"; exit 1; }
+            export GH_TOKEN="$SARASA_RELEASE_TOKEN"
+          fi
           gh release create "$TAG" --target "$A_SHA" --title "Sarasa Rounded 0.1.0 (A)" --draft --notes "Initial unhinted A edition (180 faces). Choose one packaging format per face: standalone OTF, family OTC, style OTC, or all-in-one OTC. C edition is not yet included. All 209 font files passed the build verification. Includes the SIL Open Font License and SHA-256 checksums."
           gh release upload "$TAG" release-work/assets/*
           gh release view "$TAG" --json assets > release-work/uploaded.json
@@ -123,4 +136,13 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Start requested clean C build
-        run: gh workflow run build-fonts.yml --ref main -f variant=C
+        env:
+          USE_RELEASE_TOKEN: ${{ inputs.use_release_token }}
+          SARASA_RELEASE_TOKEN: ${{ inputs.use_release_token && secrets.SARASA_RELEASE_TOKEN || '' }}
+        run: |
+          set -euo pipefail
+          if [[ "$USE_RELEASE_TOKEN" == true ]]; then
+            test -n "$SARASA_RELEASE_TOKEN"
+            export GH_TOKEN="$SARASA_RELEASE_TOKEN"
+          fi
+          gh workflow run build-fonts.yml --ref main -f variant=C
