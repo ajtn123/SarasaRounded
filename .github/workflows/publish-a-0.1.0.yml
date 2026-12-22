@@ -1,6 +1,9 @@
 name: Publish 0.1.0 A and start C
 
 "on":
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-a-0.1.0.yml]
   workflow_dispatch:
     inputs:
       use_release_token:
@@ -16,7 +19,9 @@ concurrency:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'ci: publish verified A release with configured token')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -104,8 +109,8 @@ jobs:
           PY
       - name: Publish verified A release
         env:
-          USE_RELEASE_TOKEN: ${{ inputs.use_release_token }}
-          SARASA_RELEASE_TOKEN: ${{ inputs.use_release_token && secrets.SARASA_RELEASE_TOKEN || '' }}
+          USE_RELEASE_TOKEN: ${{ github.event_name == 'push' || inputs.use_release_token }}
+          SARASA_RELEASE_TOKEN: ${{ (github.event_name == 'push' || inputs.use_release_token) && secrets.SARASA_RELEASE_TOKEN || '' }}
         run: |
           set -euo pipefail
           if [[ "$USE_RELEASE_TOKEN" == true ]]; then
@@ -137,8 +142,8 @@ jobs:
     steps:
       - name: Start requested clean C build
         env:
-          USE_RELEASE_TOKEN: ${{ inputs.use_release_token }}
-          SARASA_RELEASE_TOKEN: ${{ inputs.use_release_token && secrets.SARASA_RELEASE_TOKEN || '' }}
+          USE_RELEASE_TOKEN: ${{ github.event_name == 'push' || inputs.use_release_token }}
+          SARASA_RELEASE_TOKEN: ${{ (github.event_name == 'push' || inputs.use_release_token) && secrets.SARASA_RELEASE_TOKEN || '' }}
         run: |
           set -euo pipefail
           if [[ "$USE_RELEASE_TOKEN" == true ]]; then
