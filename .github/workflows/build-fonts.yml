@@ -27,7 +27,8 @@ jobs:
   build:
     name: Build ${{ inputs.variant }} on ARM64
     runs-on: bp-ubuntu-latest-arm64-8x
-    timeout-minutes: 360
+    # C hinting is substantially slower than outline generation on the 8x runner.
+    timeout-minutes: ${{ inputs.variant == 'C' && 720 || 360 }}
     env:
       VARIANT: ${{ inputs.variant }}
       RELEASE_WORKERS: "4"
