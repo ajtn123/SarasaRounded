@@ -27,6 +27,8 @@ pnpm test
 
 在 GitHub Actions 的 **Build fonts** 工作流中手动运行（`workflow_dispatch`），选择 `A`（无 Hint）或 `C`（分组 Hint）。工作流使用 `bp-ubuntu-latest-arm64-8x`，只对 C 安装 AFDKO，运行 lint 和测试，通过后构建所选版本的全部 209 个字体文件。成功时分别上传 OTF、family OTC、style OTC 和总集合，另有校验和及诊断日志，保留 7 天；不自动发布 Release。
 
+**Update font sources** 工作流每周一检查上游字体版本，也支持手动执行。它运行 `pnpm sources:update`，校验后仅在 `config.json` 有变更且 lint、测试通过时创建或更新 `automation/update-font-sources` 分支的 PR，不自动合并或构建。需启用仓库 Settings → Actions → General 中的 Allow GitHub Actions to create and approve pull requests。
+
 ## 配置与流程
 
 每个系列自动写入 `families.<系列>.naming` 中定义的全部语言。保留 `en_US` 供 PostScript 名称使用。所有区域共用 `codePages`，其中 `gbk`、`big5`、`jis` 分别声明 CP936、CP950、CP932，`korean` 同时声明 CP949 和 CP1361。构建时还会追加 CP1252 和 CP437。这些标记不改变 Unicode 字符覆盖或地区字形。

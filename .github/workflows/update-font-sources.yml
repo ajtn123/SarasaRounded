@@ -1,0 +1,65 @@
+name: Update font sources
+
+"on":
+  schedule:
+    - cron: "23 17 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-font-sources
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - name: Prepare tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libarchive-tools
+          npm install --global pnpm@10
+          pnpm install --frozen-lockfile
+      - name: Update pinned font sources
+        id: update
+        run: |
+          set -euo pipefail
+          pnpm sources:update
+          if git diff --quiet -- config.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "All pinned font sources are up to date." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat -- config.json
+          fi
+      - if: steps.update.outputs.changed == 'true'
+        run: pnpm lint
+      - if: steps.update.outputs.changed == 'true'
+        run: pnpm test
+      - name: Create or update pull request
+        if: steps.update.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8
+        with:
+          branch: automation/update-font-sources
+          base: main
+          add-paths: config.json
+          commit-message: 'chore: update font source pins'
+          title: 'chore: update font source pins'
+          body: |
+            Update upstream font versions and checksums using `pnpm sources:update`.
+
+            The updater verifies the downloaded assets. Lint and unit tests passed.
+            No font release build was run.
