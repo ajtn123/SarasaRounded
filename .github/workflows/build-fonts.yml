@@ -35,10 +35,10 @@ jobs:
       OTF_DIR: ${{ inputs.variant == 'A' && 'OTF-A' || 'OTF' }}
       OTC_DIR: ${{ inputs.variant == 'A' && 'OTC-A' || 'OTC' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "26"
       - name: Prepare build tools
@@ -52,7 +52,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends libarchive-tools time
           npm install --global pnpm@10
           pnpm install --frozen-lockfile
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7.1.0
         if: inputs.variant == 'C'
         with:
           python-version: "3.13"
@@ -69,14 +69,14 @@ jobs:
       - name: Prepare shared outline inputs
         if: inputs.outline_run_id == ''
         run: pnpm build release-inputs
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         if: inputs.outline_run_id != ''
         with:
           name: SarasaRounded-release-inputs
           run-id: ${{ inputs.outline_run_id }}
           github-token: ${{ github.token }}
           path: build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: inputs.outline_run_id == ''
         with:
           name: SarasaRounded-release-inputs
@@ -98,28 +98,28 @@ jobs:
           find "$OTF_DIR" "$OTC_DIR" -type f \( -name '*.otf' -o -name '*.otc' \) -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
           test "$(wc -l < SHA256SUMS)" -eq 209
           du -sh "$OTF_DIR" "$OTC_DIR"/*
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: SarasaRounded-${{ inputs.variant }}-OTF
           path: out/${{ env.OTF_DIR }}/
           if-no-files-found: error
           retention-days: 7
           compression-level: 1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: SarasaRounded-${{ inputs.variant }}-OTC-family
           path: out/${{ env.OTC_DIR }}/family/
           if-no-files-found: error
           retention-days: 7
           compression-level: 1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: SarasaRounded-${{ inputs.variant }}-OTC-style
           path: out/${{ env.OTC_DIR }}/style/
           if-no-files-found: error
           retention-days: 7
           compression-level: 1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: SarasaRounded-${{ inputs.variant }}-OTC-all
           path: out/${{ env.OTC_DIR }}/SarasaRounded.otc
@@ -135,7 +135,7 @@ jobs:
           if test -r /sys/fs/cgroup/memory.peak; then
             cat /sys/fs/cgroup/memory.peak
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: SarasaRounded-${{ inputs.variant }}-diagnostics
