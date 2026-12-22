@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { FontIo } from "ot-builder";
 
 import { langIDMap } from "../make/pass1/metadata.mjs";
+
 import { releasePlan, stem } from "./release-plan.mjs";
 
 const config = JSON.parse(fs.readFileSync("config.json"));
@@ -36,8 +37,12 @@ function check(file, family, region) {
 }
 
 const all = process.argv.includes("--all");
+const variantIndex = process.argv.indexOf("--variant");
+const variant = variantIndex === -1 ? "A" : process.argv[variantIndex + 1];
+assert(["A", "C"].includes(variant), "Expected A or C variant");
+const root = variant === "A" ? "OTF-A" : "OTF";
 if (all) {
-  for (const job of releasePlan(config).filter(j => j.variant === "A")) {
+  for (const job of releasePlan(config).filter(j => j.variant === variant)) {
     assert(fs.statSync(`out/${job.file}`).size > 0, job.file);
   }
 }
@@ -45,7 +50,7 @@ let count = 0;
 for (const family of config.familyOrder)
   for (const region of config.subfamilyOrder)
     for (const style of config.styleOrder) {
-      const file = `out/OTF-A/${stem(family, region, style)}.otf`;
+      const file = `out/${root}/${stem(family, region, style)}.otf`;
       if (!all && !fs.existsSync(file)) continue;
       check(file, config.families[family], region);
       count++;

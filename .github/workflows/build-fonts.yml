@@ -1,0 +1,121 @@
+name: Build fonts
+
+"on":
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: Font edition (A = unhinted, C = grouped hints)
+        type: choice
+        options: [A, C]
+        default: A
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-fonts-${{ inputs.variant }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ inputs.variant }} on ARM64
+    runs-on: bp-ubuntu-latest-arm64-8x
+    timeout-minutes: 360
+    env:
+      VARIANT: ${{ inputs.variant }}
+      RELEASE_WORKERS: "4"
+      HINT_JOBS: "1"
+      OTF_DIR: ${{ inputs.variant == 'A' && 'OTF-A' || 'OTF' }}
+      OTC_DIR: ${{ inputs.variant == 'A' && 'OTC-A' || 'OTC' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - name: Prepare build tools
+        run: |
+          set -euo pipefail
+          test "$(node -p process.arch)" = arm64
+          lscpu
+          free -h
+          df -h .
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libarchive-tools time
+          npm install --global pnpm@10
+          pnpm install --frozen-lockfile
+      - uses: actions/setup-python@v5
+        if: inputs.variant == 'C'
+        with:
+          python-version: "3.13"
+      - name: Prepare C hinting tools
+        if: inputs.variant == 'C'
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build uuid-dev
+          python -m venv build/hint/py
+          CMAKE_BUILD_PARALLEL_LEVEL=8 build/hint/py/bin/python -m pip install afdko==5.0.1 fonttools==4.69.1
+          build/hint/py/bin/python -c 'import afdko._internal'
+      - run: pnpm lint
+      - run: pnpm test
+      - name: Build and verify all fonts
+        run: |
+          set -euo pipefail
+          case "$VARIANT" in
+            A) target=release-a ;;
+            C) target=release-c ;;
+            *) exit 2 ;;
+          esac
+          /usr/bin/time -v pnpm build "$target"
+          node tools/check-release-names.mjs --all --variant "$VARIANT"
+          cd out
+          find "$OTF_DIR" "$OTC_DIR" -type f \( -name '*.otf' -o -name '*.otc' \) -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" -eq 209
+          du -sh "$OTF_DIR" "$OTC_DIR"/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SarasaRounded-${{ inputs.variant }}-OTF
+          path: out/${{ env.OTF_DIR }}/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SarasaRounded-${{ inputs.variant }}-OTC-family
+          path: out/${{ env.OTC_DIR }}/family/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SarasaRounded-${{ inputs.variant }}-OTC-style
+          path: out/${{ env.OTC_DIR }}/style/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SarasaRounded-${{ inputs.variant }}-OTC-all
+          path: out/${{ env.OTC_DIR }}/SarasaRounded.otc
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
+      - name: Report resource usage
+        if: always()
+        run: |
+          df -h .
+          du -sh source build out 2>/dev/null || true
+          free -h
+          if test -r /sys/fs/cgroup/memory.peak; then
+            cat /sys/fs/cgroup/memory.peak
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SarasaRounded-${{ inputs.variant }}-diagnostics
+          path: |
+            out/SHA256SUMS
+            build/release/logs/
+          retention-days: 7

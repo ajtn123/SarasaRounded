@@ -23,6 +23,10 @@ pnpm test
 
 同一字体的 A、C 和各包装形式共用内部名称。安装时选一份，避免重名。总集合是兼容性风险最高的选项。先前 180 款 A 版试验在 Windows 上通过 GDI 文件加载和 DirectWrite，GDI 内存加载失败。依赖内存加载的应用建议使用独立字体或小集合。
 
+## 远程构建
+
+在 GitHub Actions 的 **Build fonts** 工作流中手动运行（`workflow_dispatch`），选择 `A`（无 Hint）或 `C`（分组 Hint）。工作流使用 `bp-ubuntu-latest-arm64-8x`，只对 C 安装 AFDKO，运行 lint 和测试，通过后构建所选版本的全部 209 个字体文件。成功时分别上传 OTF、family OTC、style OTC 和总集合，另有校验和及诊断日志，保留 7 天；不自动发布 Release。
+
 ## 配置与流程
 
 每个系列自动写入 `families.<系列>.naming` 中定义的全部语言。保留 `en_US` 供 PostScript 名称使用。所有区域共用 `codePages`，其中 `gbk`、`big5`、`jis` 分别声明 CP936、CP950、CP932，`korean` 同时声明 CP949 和 CP1361。构建时还会追加 CP1252 和 CP437。这些标记不改变 Unicode 字符覆盖或地区字形。
