@@ -75,7 +75,9 @@ export async function prepare({
   cff.fdArray = profiles.map(
     ([label, blueValues, stemSnapH, stemSnapV, stdHW = stemSnapH[0], stdVW = stemSnapV[0]], i) => {
       const fd = new Ot.Cff.FontDict();
-      fd.cidFontName = `${cff.postScriptFontName}-${label}`;
+      // Internal FD names only need to distinguish groups within this face.
+      // Long names can hit ot-builder 1.8.1's CFF INDEX offset overflow at 255 bytes.
+      fd.cidFontName = label;
       fd.privateDict = Object.assign(new Ot.Cff.PrivateDict(), {
         defaultWidthX: 1000,
         blueValues,
@@ -116,7 +118,7 @@ export function hint({ variant, exclude, grouped, base, raw }) {
     Number.isSafeInteger(jobs) && jobs > 0,
     "HINT_JOBS or hint.jobs must be a positive integer",
   );
-  const args = ["--decimal", "--no-flex", "--no-zones-stems", "-p", String(jobs)];
+  const args = ["--traceback", "--decimal", "--no-flex", "--no-zones-stems", "-p", String(jobs)];
   if (variant === "C" && fs.statSync(exclude).size) args.push("--exclude-glyphs-file", exclude);
   args.push(variant === "C" ? grouped : base, "-o", raw);
   const result = spawnSync("otfautohint", args, { stdio: "inherit" });
