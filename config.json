@@ -438,20 +438,20 @@
     "iosevka": {
       "repo": "be5invis/Iosevka",
       "copyright": "Copyright (c) 2015-2026, Renzhi Li (aka. Belleve Invis, belleve@typeof.net).",
-      "tag": "v34.9.2",
-      "url": "https://github.com/be5invis/Iosevka/releases/download/v34.9.2/PkgTTF-Iosevka-34.9.2.zip",
-      "archiveSha256": "76620515a293be7f7ea389d2e95c7d88c8ff3bebeb32222a8390867f338ac37a",
+      "tag": "v34.10.0",
+      "url": "https://github.com/be5invis/Iosevka/releases/download/v34.10.0/PkgTTF-Iosevka-34.10.0.zip",
+      "archiveSha256": "a72cf525a49fca088111b1f77e537ed1d71de7325884dde9b83ce4f1a9e2202d",
       "sha256": {
-        "Iosevka-ExtraLight.ttf": "3b2308ce811a57a0e82bd22089c132bbdd7eb8185506f6b07a825d722bb85714",
-        "Iosevka-ExtraLightItalic.ttf": "a43febca821a736e0d394c977f54a9c8a000bd871bee8ab5ada109f7858cdf77",
-        "Iosevka-Light.ttf": "fce6cab5c772b76e439e0c6bdc70bf42213bf48c3d758ca966cc0e6b144db287",
-        "Iosevka-LightItalic.ttf": "4a7230d4e24fac1f4c985ecc0fac6694e9e90efab36c40dad6d2d69ddd8adf94",
-        "Iosevka-Regular.ttf": "a5bd5e6d986b8be6a05b42092ac87b81535fe91a0cf02182444c7f6ad73a7a24",
-        "Iosevka-Italic.ttf": "3b186ae9b166c65edcec326ac57d0ab107296b1318764ed59caba3570d254f06",
-        "Iosevka-SemiBold.ttf": "e4ac303bd82bff4669a1581d46fdce379eadb1f52d7e4d2dae5fa47539bcf123",
-        "Iosevka-SemiBoldItalic.ttf": "1471ccc54a4fe3c3dd7a6fb42c4dbc95521089cc4d3c54bd20378bc750de4811",
-        "Iosevka-Bold.ttf": "9f6a3dd596081ef5248fd512ecb101d21ac2a8e2fb58573d9512d3611224be9f",
-        "Iosevka-BoldItalic.ttf": "50b17de83d8a25d7bf00610f0996f8e8235b0b3cfc40cd801b04517203b2fd9b"
+        "Iosevka-ExtraLight.ttf": "b510a1487568106dad9391df5dc22e023177a9e3b5b11a25f229a33cb94d8579",
+        "Iosevka-ExtraLightItalic.ttf": "dac9a0d9fad6e9e2a7a02089ea095ce33820b262bd5150f822a053a3da370c33",
+        "Iosevka-Light.ttf": "050087ea1159dae4602f487376f1738278a6566c41ce37c9f5916e9ab002b666",
+        "Iosevka-LightItalic.ttf": "6ee1ab8e2989bafd63f2113fe81967c3ca53408f0d78fc8ce7c3e77f683bc444",
+        "Iosevka-Regular.ttf": "0c3530790a5c84eb22dfeec17766edf9431c3b2b42d8c35a6c30151b45f58358",
+        "Iosevka-Italic.ttf": "903caa83c337d9e90fa38bfd52cf3310ce00c1f80745bc2c6233282641cbc384",
+        "Iosevka-SemiBold.ttf": "cba98412909c31be6b2f9720b7967e6af3e5775f8b0d3b31468ef5371660eb2a",
+        "Iosevka-SemiBoldItalic.ttf": "d0ff5b43b0a6e3d71b4c1def6c915851ef20b8257c30a9ab93da7f6111b55fd8",
+        "Iosevka-Bold.ttf": "bb7b65f01969c25e331ead945d3a97d66096509c8460d3e64adcd68a96a1c8df",
+        "Iosevka-BoldItalic.ttf": "d16b97a4d58b952abf3401d8fed4b930af3356022847c927e1584530a4a99cdd"
       }
     }
   }
